@@ -11,14 +11,26 @@ needs separately is read from a native cup1d ``Analysis`` built from it:
 * the fixed background cosmology given to CAMB (``fid_cosmo_label``): every
   parameter, also those away from CAMB's defaults (with a warning);
 * the star-parameter pivot (``z_star``, ``kp_kms``);
-* the frozen ``M(z) = H(z)/(1+z)`` used by the emulator covariance.
+* the frozen ``M(z) = H(z)/(1+z)`` used by the emulator covariance;
+* the emulator label, the P3D-to-P1D quadrature (``projection``) and the
+  admitted cosmology domain (:func:`cup1d.theory.theory.cosmology_domain`:
+  free parameters within their priors, fixed ones at their value, H0 within
+  ``cobaya_H0_domain``);
+* the Cobaya-only settings of the native YAML: CAMB's ``extra_args``
+  (``cobaya_camb_extra_args``) and the snapshot sampling
+  (``cobaya_snapshot_nodes``).
 
-The remaining component settings (CAMB accuracy flags, snapshot sampling,
-blinding policy) are the defaults of :func:`component_defaults`, not a
-hand-written example.
+The theory and the likelihood also receive ``native_fingerprint``
+(:meth:`cup1d.Args.config_fingerprint`): at initialization they recompute it
+and refuse to run if the native YAML or the cup1d defaults changed since
+generation, since the frozen numbers above would then disagree with the
+settings re-read at run time (data, contaminants, ``n_k_emu``, ...).
 
-The configuration has no ``projection`` block, so the P3D-to-P1D quadrature
-is ForestFlow's default ``P1DIntegratorKMu()``, the one native cup1d uses.
+The training hull (``use_hull``, ``hull_reject``, ``hull_margin``), the
+covariance normalization (``include_logdet``), the data, contaminants and
+``n_k_emu`` are not written: the components read them from the native YAML at
+run time. The only other setting, ``blinding_policy: native``, is what makes
+the Cobaya route blind the star parameters as native cup1d does.
 """
 import os
 import warnings
@@ -36,13 +48,14 @@ CUP1D_LIKELIHOOD = "lya_interface.likelihoods.cup1d.Cup1DLikelihood"
 LYA_COSMOLOGY = "lya_interface.theory.lya_cosmology.LyaCosmology"
 CAMB_FIXED = ("H0", "ombh2", "omch2", "mnu", "nnu", "omk", "tau")
 DERIVED = ("Delta2star", "nstar", "alphastar")
-# fixed in the domain of the theory (H0 gets a range around its value)
-DOMAIN_FIXED = ("ombh2", "omch2", "mnu", "nnu", "omk", "nrun")
-H0_DOMAIN = (65.0, 70.0)
 
+def component_defaults(args):
+    """Settings of the Cobaya components taken from the native configuration.
 
-def component_defaults():
-    """Settings of the Cobaya components that have no native counterpart.
+    Parameters
+    ----------
+    args : cup1d.Args
+        Resolved native configuration.
 
     Returns
     -------
@@ -53,31 +66,18 @@ def component_defaults():
     """
     return {
         "theory": {
-            "camb": {"extra_args": {
-                # matter power only, as LaCE (same k sampling)
-                "WantCls": False,
-                "Want_CMB": False,
-                "nonlinear": False,
-                "neutrino_hierarchy": "degenerate",
-                "num_massive_neutrinos": 1,
-            }},
+            # matter power only and LaCE's neutrino treatment (YAML
+            # cobaya_camb_extra_args)
+            "camb": {"extra_args": dict(args.cobaya_camb_extra_args)},
             LYA_COSMOLOGY: {
-                "stop_at_error": True,
-                "kmax_iMpc": 200.0,
-                "snapshot_nodes": 4096,
+                "snapshot_nodes": int(args.cobaya_snapshot_nodes),
             },
-            P1D_EMULATOR_THEORY: {
-                "stop_at_error": True,
-                # cINN latent sampling: the bundle default number of
-                # realizations (realizations: null) and seed, as native cup1d
-                "seed": 0,
-            },
+            P1D_EMULATOR_THEORY: {},
         },
         "likelihood": {
             CUP1D_LIKELIHOOD: {
-                "stop_at_error": True,
+                # blind the star parameters as native cup1d
                 "blinding_policy": "native",
-                "include_logdet": False,
             },
         },
     }
@@ -101,12 +101,13 @@ def _camb_defaults(background):
     }
 
 
-def fixed_cosmology(cosmo):
+def fixed_cosmology(cosmo, free=()):
     """Fixed CAMB parameters reproducing a native LaCE cosmology in Cobaya.
 
-    ``CAMB_FIXED`` and ``nrun`` always; any other input that differs from
-    CAMB's default (``TCMB``, ``YHe``, dark energy, ``nrunrun``...) is added
-    too, with a warning, so the Cobaya cosmology is never silently different.
+    ``CAMB_FIXED`` and ``nrun`` unless free (``free``); any other input
+    that differs from CAMB's default (``TCMB``, ``YHe``, dark energy,
+    ``nrunrun``...) is added too, with a warning, so the Cobaya cosmology is
+    never silently different.
 
     Returns
     -------
@@ -117,8 +118,9 @@ def fixed_cosmology(cosmo):
     """
     background = cosmo.get_background_params()
     primordial = cosmo.get_primordial_params()
-    params = {name: float(background[name]) for name in CAMB_FIXED}
-    params["nrun"] = float(primordial["nrun"])
+    params = {name: float(background[name]) for name in CAMB_FIXED if name not in free}
+    if "nrun" not in free:
+        params["nrun"] = float(primordial["nrun"])
     values = {**background, **primordial}
     for name, default in _camb_defaults(background).items():
         value = float(values[name])
@@ -196,7 +198,7 @@ def interface_info_from_cup1d(cup1d_config, output_yaml, analysis=None,
     cosmo = theory.fid_cosmo["cosmo"]
 
     # fixed cosmology given to CAMB: the native fiducial cosmology
-    params, pivot_scalar = fixed_cosmology(cosmo)
+    params, pivot_scalar = fixed_cosmology(cosmo, free=like.free_params)
     names = public_names(cup1d_config)
     for native, definition in like.free_params.items():
         if native not in names:
@@ -210,7 +212,7 @@ def interface_info_from_cup1d(cup1d_config, output_yaml, analysis=None,
     for name in DERIVED:
         params[name] = {"derived": True}
 
-    info = component_defaults()
+    info = component_defaults(analysis.args)
     info["params"] = params
     camb_args = info["theory"]["camb"]["extra_args"]
     camb_args["pivot_scalar"] = camb_args["pivot_tensor"] = pivot_scalar
@@ -223,18 +225,22 @@ def interface_info_from_cup1d(cup1d_config, output_yaml, analysis=None,
     emulator = info["theory"][P1D_EMULATOR_THEORY]
     # <package>:<path> inside a checkout: the YAML works on every machine
     emulator["native_config"] = portable_path(cup1d_config, out_dir)
+    # hash of the resolved native settings, checked at Cobaya initialize
+    emulator["native_fingerprint"] = analysis.args.config_fingerprint()
     emulator["parameter_definitions"] = params  # same object: YAML anchor
     emulator["emulator_label"] = analysis.args.emulator_label
-    # the native training-hull setting (no projection block: ForestFlow's
-    # default k_mu quadrature, as native cup1d)
-    emulator["enforce_training_hull"] = bool(theory.use_hull and getattr(theory, "hull_reject", True))
-    emulator["hull_margin"] = float(theory.hull_margin)
-    domain = {name: [params[name], params[name]] for name in DOMAIN_FIXED}
-    domain["H0"] = [min(H0_DOMAIN[0], params["H0"]), max(H0_DOMAIN[1], params["H0"])]
-    emulator["cosmology_domain"] = domain
+    # the native P3D-to-P1D quadrature (ForestFlow; unused by LaCE)
+    emulator["projection"] = dict(analysis.args.projection)
+    # admitted cosmology: native rule (free within their priors, fixed at
+    # their value), H0 also within cobaya_H0_domain when fixed
+    from cup1d.theory.theory import cosmology_domain
+    emulator["cosmology_domain"] = cosmology_domain(
+        cosmo, theory.cosmo_priors, like.free_params,
+        admitted={"H0": analysis.args.cobaya_H0_domain})
 
     likelihood = info["likelihood"][CUP1D_LIKELIHOOD]
     likelihood["native_config"] = emulator["native_config"]
+    likelihood["native_fingerprint"] = emulator["native_fingerprint"]
     likelihood["parameter_definitions"] = params
     from cup1d.likelihood.likelihood import emulator_covariance_path
     covariance = emulator_covariance_path(theory.emulator)  # the file native cup1d reads
@@ -261,7 +267,7 @@ def write_interface_config(cup1d_config, output_yaml, analysis=None, **options):
         "#   python scripts/config_from_cup1d.py <cup1d_yaml> <this_file>\n"
         "# Parameters, bounds and references come from cup1d's Likelihood.free_params;\n"
         "# the fixed cosmology and fiducial_M from its fid_cosmo_label; the other component\n"
-        "# settings from lya_interface.from_cup1d.component_defaults. No sampler block:\n"
+        "# settings from its cobaya_* keys (component_defaults). No sampler block:\n"
         "# samplers are added by the notebooks/scripts that run them.\n"
     )
     output_yaml.parent.mkdir(parents=True, exist_ok=True)

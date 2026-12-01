@@ -5,13 +5,24 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "lya-interface"
 version = "0.1.0"
-description = "Cobaya provider-based ForestFlow/cup1d full P1D likelihood"
+description = "Cobaya interface to the cup1d P1D likelihood (ForestFlow and LaCE emulators)"
 requires-python = ">=3.12"
-dependencies = ["cobaya>=3.6.2,<4", "lace", "numpy", "scipy", "PyYAML"]
+dependencies = [
+    "cobaya>=3.6.2,<4",
+    "cup1d",
+    "emcee",
+    "forestflow",
+    "lace",
+    "matplotlib",
+    "numpy",
+    "pandas",
+    "PyYAML",
+    "scipy",
+]
 
 [project.optional-dependencies]
 test = ["pytest", "jupytext>=1.19"]
-notebooks = ["jupyterlab", "ipykernel", "jupytext>=1.19", "nbformat", "matplotlib"]
+notebooks = ["jupyterlab", "ipykernel", "jupytext>=1.19", "nbformat"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

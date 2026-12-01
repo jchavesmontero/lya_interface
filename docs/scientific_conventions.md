@@ -2,13 +2,15 @@
 
 Linear power is explicitly **linear baryon+CDM** (`delta_nonu`, LaCE `bc`), in
 Mpc³. No total-matter substitution or implicit Mpc/h conversion is permitted.
-Growth is CAMB `fsigma8/sigma8`, matching LaCE. The bridge can represent massive
-neutrinos, but nonzero masses are **not admitted by the initial ForestFlow demo**;
-arbitrary extended cosmologies are not supported merely because CAMB runs them.
+The growth rate is that of baryons+CDM, CAMB `fsigma8/sigma8` times
+`sigma8_tot/sigma8_cb` (`LyaCosmology._growth_rate_cb`), matching LaCE. The
+bridge can represent massive neutrinos, but the admitted domain
+(`cosmology_domain`, written by the generator) fixes densities, neutrino mass,
+radiation, curvature and running at the native fiducial cosmology
+(`fid_cosmo_label`) and admits H0 only within `cobaya_H0_domain`; arbitrary
+extended cosmologies are not supported merely because CAMB runs them.
 Radiation content, hierarchy, primordial pivots and other settings are explicit
-in YAML/provenance. The initial admitted domain fixes densities, mass, radiation,
-curvature and running; limited H0 variations are tested independently of the
-native wrapper's primordial-only setup.
+in YAML/provenance.
 
 With `M=H(z)/(1+z)` in km/s/Mpc:
 
@@ -24,24 +26,38 @@ Read bundle labels/pivot/domain, never rely on incidental array ordering.
 Arinyo uses `(bias+bias_eta*f*mu²)²`; do not rename bias_eta to beta. A diagnostic
 beta would be `bias_eta*f/bias`.
 
-Projection reuses ForestFlow's `P1DIntegrator`, integrating
-`k_perp²*P3D*dln(k_perp)/(2*pi)`. Demo transverse bounds are 0.001–100 /Mpc with
-**96 Simpson nodes**. Current velocity conversion is included in the required
-maximum hypotenuse. Both interpolation bounds and both local fitting intervals
+Projection (ForestFlow only) uses the quadrature built by
+`cup1d.theory.projection.make_integrator` from the `projection` block of the
+native cup1d YAML (copied into the Cobaya YAML by the generator, the same
+quadrature as native cup1d). The default, `rule: k_mu`, is ForestFlow's
+`P1DIntegratorKMu`: `P1D(k_par) = 1/(2 pi) int k² P3D(k, mu=k_par/k) dln k`
+with a split Gauss–Legendre rule, **32 nodes below `k_split_iMpc = 0.4` /Mpc and
+32 above**, over transverse wavenumbers 1e-4–100 /Mpc. `rule: k_perp` selects
+`P1DIntegrator` (`k_perp²*P3D*dln(k_perp)/(2*pi)`, `n_k_perp` nodes, Simpson or
+Gauss–Legendre). The emulator is evaluated on `n_k_emu` log-spaced k per row
+and interpolated to the fine rebinning grid. The current velocity conversion
+is included in the required maximum hypotenuse. Both interpolation bounds and both local fitting intervals
 are validated. CAMB's configured 200 /Mpc range is checked, not assumed sufficient.
 Insufficient numerical coverage, malformed grids, missing assets and incompatible
 metadata remain errors, not silently rejected sampled points.
 
 Scientific-domain checks use the native MPG training summary assets, cup1d's
-pairwise hull with explicit factor 1.0, physical IGM restrictions, bundle zmax
-and kmax1d, and explicit background/radiation/neutrino support. The summaries
+pairwise hull (`cup1d.emulator.hull.Hull`) expanded by **`1 + hull_margin`**
+about the training mean (`hull_margin: 0.05` in the cup1d defaults; applied
+with the native `use_hull` and `hull_reject` through cup1d's `TrainingDomain`),
+physical IGM restrictions, the emulator redshift coverage
+(`Emulator.zmin`/`zmax`) and k coverage (`kmax_1d_iMpc` for ForestFlow,
+`kmax_Mpc` for LaCE), and explicit background/radiation/neutrino support
+(`cosmology_domain`, H0 from `cobaya_H0_domain`). The summaries
 assume kp=0.7 /Mpc: other pivots require matching domain assets and are rejected.
 The initial domain bridge requires the full 30-simulation MPG cube; held-out,
 reduced and other suites must provide separately implemented matching domain
 assets rather than silently use the full-suite hull.
-Hull factor changes extrapolation policy and needs separate justification. The
-demo lower redshift bound is 2; upper coverage comes from the bundle. Supported
-domain exclusions return minus infinity without clipping into the domain.
+Changing `hull_margin` changes the extrapolation policy and needs separate
+justification. The redshift bounds come from the emulator (`Emulator.zmin`:
+the bundle's value or 2.0, the lowest training snapshot; `Emulator.zmax`: 4.6
+for `forest_mpg_gp`, 5.5 for `lace_mpg`). Supported domain exclusions return
+minus infinity without clipping into the domain.
 
 The immutable snapshot copies power at 4096 log-k nodes, interpolating log power
 in log k. Requested redshifts are selected by value. There is no k extrapolation
@@ -55,15 +71,12 @@ For `log P=a0+a1*x+a2*x²`, amplitude is `kp³*exp(a0)/(2*pi²)`, slope a1, and
 curvature **2*a2**. This is not primordial running. The compressed reference's
 open-endpoint fit is a different convention; it is not silently substituted.
 
-Determinism uses a checksum-validated bundle, 1000 realizations, seed 0, and
-latent block zero for every input (common random numbers). Assignment is stable
-under separate/batched evaluation, reordering, chunking and repeated redshifts;
-nuisance changes cannot resample it. This differs from the native wrapper's
-incidental per-row blocks; scientific parity tests explicitly align the latent
-convention and projection settings. Preserve the upstream estimator/transforms:
-**project mean Arinyo coefficients**, not mean projected latent powers. Latent
-scatter is not a calibrated emulator-error covariance. Production realization
-counts require an explicitly assessed convergence budget.
+The emulators are Gaussian processes (ForestFlow `forest_mpg_gp`, LaCE
+`lace_mpg`), built by `cup1d.emulator.factory.set_emulator` exactly as native
+cup1d: predictions are deterministic and independent of batching, ordering and
+repeated redshifts. ForestFlow's Arinyo coefficients come from
+`Emulator.arinyo` and are then projected (mean coefficients, not mean projected
+powers). The emulator-error covariance is the calibrated leave-one-out asset.
 
 The shared scalar observation order is:
 
@@ -86,6 +99,10 @@ Fixed logdet can be omitted for inference; future parameter-dependent covariance
 must include it and declare dependencies. The full selected data vector is used,
 not diagnostic redshift masks.
 
-The MLE example uses derivative-free Powell: default tiny finite-difference steps
-can be unreliable with float32 neural predictions. It maximizes only likelihood,
-subject to Cobaya hard support bounds, unlike the default posterior maximizer.
+Minimization (`lya_interface.fit_core.minimize_point`) uses cup1d's
+derivative-free Nelder–Mead restarts (`cup1d.inference.minimize.nelder_mead_restarts`)
+in the unit cube of the Cobaya prior bounds and minimizes minus the log
+posterior (all configured likelihoods plus Cobaya priors), as native cup1d.
+Both emulators are deterministic Gaussian processes, so the objective has no
+sampling noise. Local errors use the Gauss–Newton curvature `J^T C^-1 J`
+(`lya_interface.errors.estimate_local_errors`).

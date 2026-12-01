@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 from cup1d import Args
+from lace.conventions import canonicalize_unit_keys
 from cup1d.likelihood.external import ExternalP1DLikelihood
 from cup1d.likelihood.parameters import set_free_likelihood_parameters
 from cup1d.models.contaminants.model_contaminants import Contaminants
@@ -71,13 +72,51 @@ def _serializable(value):
     return value
 
 
-def native_configuration(path):
+class NativeConfigurationChanged(ValueError):
+    """The native cup1d configuration changed after a Cobaya YAML was generated."""
+
+
+def check_native_fingerprint(args, expected, path):
+    """Raise if a native configuration no longer matches a generated Cobaya YAML.
+
+    Parameters
+    ----------
+    args : cup1d.Args
+        Native settings resolved now.
+    expected : str or None
+        ``native_fingerprint`` written by :mod:`lya_interface.from_cup1d`;
+        None (hand-written YAML) skips the check.
+    path : str or pathlib.Path
+        Native cup1d YAML, for the message.
+
+    Raises
+    ------
+    NativeConfigurationChanged
+        If :meth:`cup1d.Args.config_fingerprint` differs from ``expected``.
+    """
+    if expected is None:
+        return
+    actual = args.config_fingerprint()
+    if actual != expected:
+        raise NativeConfigurationChanged(
+            f"the native cup1d configuration {path} (or the cup1d defaults) changed "
+            "after this Cobaya YAML was generated (fingerprint "
+            f"{actual[:12]} != {str(expected)[:12]}): its priors, references and "
+            "settings may no longer match. Regenerate it with\n"
+            "  python scripts/config_from_cup1d.py <cup1d_yaml> <this_yaml>"
+        )
+
+
+def native_configuration(path, native_fingerprint=None):
     """Load native cup1d settings and partition public coefficient ownership.
 
     Parameters
     ----------
     path : str or pathlib.Path
         Native cup1d YAML configuration.
+    native_fingerprint : str, optional
+        ``native_fingerprint`` of a generated Cobaya YAML; if given, the
+        resolved settings must still have it (:func:`check_native_fingerprint`).
 
     Returns
     -------
@@ -89,8 +128,11 @@ def native_configuration(path):
     ValueError
         If native statistical priors would be silently duplicated outside
         Cobaya.
+    NativeConfigurationChanged
+        If ``native_fingerprint`` is given and differs.
     """
     args = Args.from_yaml(str(Path(path).resolve()), verbose=False)
+    check_native_fingerprint(args, native_fingerprint, path)
     if args.use_star_priors or getattr(args, "prior_Gauss_rms", None) is not None or getattr(args, "Gauss_priors", None) or args.fid_igm.get("Gauss_priors") or args.fid_cont.get("Gauss_priors") or args.fid_syst.get("Gauss_priors"):
         raise ValueError("export native statistical priors explicitly to Cobaya; implicit native priors are unsupported")
     names = set_free_likelihood_parameters(args, emulator_label=args.emulator_label)
@@ -159,7 +201,7 @@ def native_blinding(path):
 
 
 def make_backend(path, definitions, covariance_asset=None, fiducial_M=None,
-                 include_logdet=False, blinding_policy="reject"):
+                 include_logdet=None, blinding_policy="reject", native_fingerprint=None):
     """Construct the static cup1d observation/covariance backend.
 
     Parameters
@@ -172,10 +214,14 @@ def make_backend(path, definitions, covariance_asset=None, fiducial_M=None,
         ForestFlow relative emulator-covariance product.
     fiducial_M : mapping
         Frozen ``H(z)/(1+z)`` values in km/s/Mpc for every data redshift.
-    include_logdet : bool, default=False
-        Include fixed covariance normalization in likelihood values.
+    include_logdet : bool, optional
+        Include fixed covariance normalization in likelihood values; default
+        ``include_logdet`` of the native configuration.
     blinding_policy : {'reject', 'native'}, default='reject'
         Whether static native diagnostic blinding is allowed.
+    native_fingerprint : str, optional
+        Hash of the native configuration stored in the generated Cobaya YAML
+        (:func:`native_configuration`).
 
     Returns
     -------
@@ -189,7 +235,9 @@ def make_backend(path, definitions, covariance_asset=None, fiducial_M=None,
     FileNotFoundError
         If calibrated emulator error is required but no asset is supplied.
     """
-    args, igm, nuisance = native_configuration(path)
+    args, igm, nuisance = native_configuration(path, native_fingerprint=native_fingerprint)
+    if include_logdet is None:
+        include_logdet = bool(args.include_logdet)
     registry = registry_for(args, definitions, igm, nuisance)
     if any(is_synthetic_data_label(n) for n in args.data_label):
         raise ValueError("synthetic data require an explicit prepared static dataset, not a hidden native theory")
@@ -208,9 +256,10 @@ def make_backend(path, definitions, covariance_asset=None, fiducial_M=None,
         if np.any(args.cov_factor["val_emu"] != 0):
             raise FileNotFoundError("nonzero emulator error requires an explicit ForestFlow/data/covariance asset")
         # Explicitly disabled calibrated error: zero relative covariance.
-        error = dict(zz_zk=np.array(zs), k_Mpc_zk=np.ones(len(zs)), cov_zk=np.zeros((len(zs), len(zs))))
+        error = dict(zz_zk=np.array(zs), k_iMpc_zk=np.ones(len(zs)), cov_zk=np.zeros((len(zs), len(zs))))
     else:
-        error = np.load(Path(covariance_asset).resolve(), allow_pickle=True).item()
+        # covariance files written before the k_iMpc convention store k_Mpc_zk
+        error = canonicalize_unit_keys(np.load(Path(covariance_asset).resolve(), allow_pickle=True).item())
     # resolution correction only for these data sets, as native cup1d
     syst_data_labels = getattr(args, "syst_data_labels", None)
     # one fine grid per redshift for data sets with the same redshifts, as native cup1d
@@ -218,12 +267,13 @@ def make_backend(path, definitions, covariance_asset=None, fiducial_M=None,
     identity = fingerprint(_serializable(dict(native=file_identity(path),
         fiducial_M=conversions, covariance_asset=file_identity(covariance_asset) if covariance_asset else None,
         cov_factor=args.cov_factor, emu_cov_type=args.emu_cov_type, rebin=args.k_rebin_factor,
+        rebin_margin=args.k_rebin_margin,
         fid_cont=args.fid_cont, fid_syst=args.fid_syst, ic_correction=args.ic_correction,
         syst_data_labels=syst_data_labels,
         shared_k_grid=shared_k_grid,
-        data={key: dict(z=d.z, k=[k.tolist() for k in d.k_kms], power=[p.tolist() for p in d.Pk_kms],
-                       covariance=[c.tolist() for c in d.cov_Pk_kms],
-                       full_covariance=None if d.full_cov_Pk_kms is None else d.full_cov_Pk_kms.tolist()) for key,d in data.items()})))
+        data={key: dict(z=d.z, k=[k.tolist() for k in d.k_ikms], power=[p.tolist() for p in d.P1D_kms],
+                       covariance=[c.tolist() for c in d.cov_P1D_kms],
+                       full_covariance=None if d.full_cov_P1D_kms is None else d.full_cov_P1D_kms.tolist()) for key,d in data.items()})))
     backend = ExternalP1DLikelihood(data,
         Contaminants(free_param_names=nuisance, pars_cont=args.fid_cont, ic_correction=args.ic_correction),
         Systematics(free_param_names=nuisance, pars_syst=args.fid_syst),
@@ -231,7 +281,8 @@ def make_backend(path, definitions, covariance_asset=None, fiducial_M=None,
         fiducial_conversion=lambda z: conversions[float(z)], emu_cov_type=args.emu_cov_type,
         k_rebin_factor=args.k_rebin_factor, configuration_id=identity,
         include_logdet=include_logdet, syst_data_labels=syst_data_labels,
-        shared_k_grid=shared_k_grid)
+        shared_k_grid=shared_k_grid, k_rebin_margin=args.k_rebin_margin)
+    backend.native_args = args
     return backend, registry
 
 
@@ -273,9 +324,10 @@ def project_request(request, snapshot, model, linear, arinyo, integrator, kmax_i
     Raises
     ------
     ModelDomainError
-        If parallel wavenumbers exceed the trained P1D coverage.
-    FloatingPointError
-        If the projected power is non-finite or non-positive.
+        If the projected power is non-finite or non-positive (a rejected
+        point).
+    ValueError
+        Configuration errors (numerical coverage, grids beyond ``kmax_iMpc``).
 
     Notes
     -----
@@ -284,19 +336,17 @@ def project_request(request, snapshot, model, linear, arinyo, integrator, kmax_i
     The single native P1D projection integrates only along the transverse
     axis; parameter arrays have explicit singleton k and transverse axes.
     """
-    from cup1d.theory.projection import project_fused
+    from cup1d.theory.projection import InvalidPrediction, project_fused
     try:
         powers, metal_moments = project_fused(request, snapshot, arinyo,
                                               kmax_iMpc=kmax_iMpc, integrator=integrator,
                                               model=model, linear=linear,
                                               moments=moments, n_k=n_k)
         return (powers, metal_moments) if moments else powers
-    except NumericalCoverageError:
-        # A provider-coverage failure is distinct from a rejected emulator
-        # point and must remain visible to callers instead of being converted
-        # to a likelihood-domain rejection.
-        raise
-    except ValueError as error:
+    except InvalidPrediction as error:
+        # a non-finite or non-positive prediction rejects the point (native
+        # cup1d: posterior floor); every other error (numerical coverage,
+        # malformed grids) is a configuration error and is raised
         raise ModelDomainError(str(error)) from error
 
 

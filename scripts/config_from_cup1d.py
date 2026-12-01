@@ -8,7 +8,7 @@ python scripts/config_from_cup1d.py ../cup1d/configs/hires/hires_forestflow.yaml
 Hand-written examples: update only their As/ns flat priors from native cup1d
 (emulator training set and cosmo_prior_nsigma), keeping comments:
 
-python scripts/config_from_cup1d.py --sync-cosmo-priors examples/cup1d_evaluate.yaml ...
+python scripts/config_from_cup1d.py --sync-cosmo-priors examples/cup1d_forestmpggp_evaluate.yaml ...
 """
 import argparse
 import os

@@ -76,7 +76,7 @@ def main():
     z_range = data_redshift_range(native)
 
     plotter = PosteriorPlotter(samples, out, igm=igm, contaminants=contaminants, syst_znodes=syst_znodes,
-                               z_range=z_range, k_range=k_range, M_of_z=context.M_of_z,
+                               z_range=z_range, k_range=k_range, dkms_diMpc=context.M_of_z,
                                n_model_samples=args.model_samples)
     wanted = set(args.only) if args.only else None
     if not args.no_best_fit and (wanted is None or "best_fit" in wanted):

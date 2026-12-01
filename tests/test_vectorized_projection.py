@@ -42,6 +42,10 @@ def test_ragged_projection_is_one_call_and_restores_duplicates_and_order(method)
             assert actual.shape == (len(k),)
             with pytest.raises(ValueError):
                 actual.setflags(write=True)
-    with pytest.raises(ModelDomainError, match="coverage"):
+    # k beyond the declared coverage is a configuration error (the Cobaya
+    # theory checks the k range once at setup, as native cup1d), not a
+    # rejected point
+    with pytest.raises(ValueError, match="coverage") as error:
         project_request(request, snapshot, SimpleNamespace(P3D_Mpc_kpar_kperp=kernel),
                         None, arinyo, integrator, .01)
+    assert not isinstance(error.value, ModelDomainError)

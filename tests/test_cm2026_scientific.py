@@ -15,11 +15,11 @@ def test_cm2026_export_matches_native_fiducial_parameters_and_bounds():
     from cup1d.emulator.factory import set_emulator
     from cup1d.theory.factory import set_theory
     from cup1d.likelihood.parameters import set_free_likelihood_parameters
-    import forestflow
-    weights = Path(forestflow.__file__).resolve().parents[1] / "data/emulator_models/forest_mpg_cinn.pt"
+    from forestflow.emulator.loading import gp_emulator_path
+    weights = Path(gp_emulator_path("forest_mpg_gp"))
     if not weights.is_file():
         unavailable(f"missing native baseline weights {weights}")
-    info = load_configuration(ROOT / "examples/cup1d_evaluate.yaml")
+    info = load_configuration(ROOT / "examples/cup1d_forestmpggp_evaluate.yaml")
     path = info["theory"]["lya_interface.theory.p1d_emulator.P1DEmulatorTheory"]["native_config"]
     args, igm, nuisance = native_configuration(path)
     names = set_free_likelihood_parameters(args, args.emulator_label)
@@ -35,7 +35,9 @@ def test_cm2026_export_matches_native_fiducial_parameters_and_bounds():
     for name in names:
         public = "igm_" + name if name in igm else "p1d_" + name if name in nuisance else name
         definition = info["params"][public]
-        np.testing.assert_allclose(definition["ref"], native[name]["value"], rtol=1e-12)
+        # the reference is native cup1d's starting point (its initial
+        # conditions, Likelihood.free_params), not the fiducial value
+        assert definition["prior"]["min"] <= definition["ref"] <= definition["prior"]["max"]
         np.testing.assert_allclose(
             [definition["prior"]["min"], definition["prior"]["max"]],
             [native[name]["min_value"], native[name]["max_value"]], rtol=1e-12
@@ -47,7 +49,7 @@ def test_cm2026_native_blinding_and_required_covariance():
     from cup1d.p1ds.factory import set_p1d
     from cup1d.utils.blinding import set_blinding
     from lya_interface.cup1d_bridge import make_backend
-    info = load_configuration(ROOT / "examples/cup1d_evaluate.yaml")
+    info = load_configuration(ROOT / "examples/cup1d_forestmpggp_evaluate.yaml")
     like = info["likelihood"]["lya_interface.likelihoods.cup1d.Cup1DLikelihood"]
     args, _, _ = native_configuration(like["native_config"])
     data = set_p1d(args, args.data_label[0])
@@ -60,9 +62,12 @@ def test_cm2026_native_blinding_and_required_covariance():
     asset = Path(like["covariance_asset"])
     if not asset.is_file():
         # Missing calibrated covariance must not fall back to disabled error.
-        with pytest.raises(FileNotFoundError, match="l1O_cov_forest_mpg_cinn"):
+        with pytest.raises(FileNotFoundError, match="l1O_cov_forest_mpg_gp"):
             get_model(info)
     else:
+        # the reference (native initial conditions) lies outside the training
+        # hull at some redshifts; this test checks the observation model only
+        info["theory"]["lya_interface.theory.p1d_emulator.P1DEmulatorTheory"]["use_hull"] = False
         with get_model(info) as model:
             point = {k: d["ref"] for k, d in info["params"].items()
                      if isinstance(d, dict) and "prior" in d}

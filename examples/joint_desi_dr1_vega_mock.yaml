@@ -4,7 +4,7 @@
 # parameters at their native references.  This file deliberately retains the
 # complete CM2026 public registry so both cup1d backends receive their required
 # fixed nuisance coefficients.
-interface_base: cup1d_evaluate.yaml
+interface_base: cup1d_forestmpggp_evaluate.yaml
 
 parameter_overrides:
   ap: {prior: {min: 0.8, max: 1.2}, ref: 1.0, proposal: 0.02}

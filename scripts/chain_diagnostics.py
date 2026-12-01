@@ -73,6 +73,7 @@ def main():
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    from cup1d.postprocessing.primitives import plot_traces
     import yaml
 
     run_dir = Path(args.run_dir).expanduser().resolve()
@@ -159,17 +160,11 @@ def main():
     for name, n, mean, low in sorted(rows, key=lambda r: -r[2]):
         report(f"  {name:>14s} {n:8d} {mean:9.2f} {low:9.2f}{'  STUCK' if name in stuck else ''}")
 
-    fig, ax = plt.subplots(figsize=(10, 4))
-    for name, frame in chains:
-        step = max(1, len(frame) // 2000)
-        ax.plot(np.arange(len(frame))[::step], frame["minuslogpost"].to_numpy()[::step],
-                lw=0.6, alpha=0.9 if name in stuck else 0.25,
-                color=None if name in stuck else "0.4", label=name if name in stuck else None)
-    ax.set_ylim(np.percentile(means, 1) - 20, np.percentile(means, 99) + 40)
-    ax.set_xlabel("accepted step")
-    ax.set_ylabel(r"$-\log P$")
-    if stuck:
-        ax.legend(fontsize=7, ncol=4, frameon=False)
+    names = [name for name, _ in chains]
+    fig = plot_traces([frame["minuslogpost"].to_numpy() for _, frame in chains], stuck=stuck,
+                      names=names, ylabel=r"$-\log P$", xlabel="accepted step",
+                      ylim=(np.percentile(means, 1) - 20, np.percentile(means, 99) + 40),
+                      fontsize=10)
     fig.tight_layout()
     fig.savefig(out / "logpost_traces.png", dpi=110)
     plt.close(fig)
@@ -204,13 +199,10 @@ def main():
     worst = order[:args.n_worst]
     fig, axes = plt.subplots(len(worst), 1, figsize=(10, 1.4 * len(worst)), sharex=True)
     for ax, i in zip(np.atleast_1d(axes), worst):
-        for name, frame in chains:
-            step = max(1, len(frame) // 2000)
-            ax.plot(np.arange(len(frame))[::step], frame[cube[i]].to_numpy()[::step],
-                    lw=0.5, alpha=0.9 if name in stuck else 0.25,
-                    color=None if name in stuck else "0.4")
-        ax.set_ylim(0, 1)
-        ax.set_ylabel(physical[i].replace("_", r"\_"), fontsize=7)
+        plot_traces([frame[cube[i]].to_numpy() for _, frame in chains], stuck=stuck, names=names,
+                    ax=ax, ylabel=physical[i].replace("_", r"\_"), xlabel="", ylim=(0, 1), fontsize=7)
+        if ax.get_legend() is not None:
+            ax.get_legend().remove()
     np.atleast_1d(axes)[-1].set_xlabel("accepted step (unit-cube value; stuck chains in colour)")
     fig.tight_layout()
     fig.savefig(out / "worst_traces.png", dpi=110)

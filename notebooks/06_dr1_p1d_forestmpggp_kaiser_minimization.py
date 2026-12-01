@@ -34,7 +34,7 @@
 # Free (`metal_*`, two z nodes each): the four silicon biases, the SiIII and SiII
 # line-of-sight decorrelations (km/s), and the SiII×SiII amplitude factor and
 # decorrelation; the silicon betas are fixed at 0.5
-# (`examples/native_cm2026_forestmpggp_kaiser.yaml`). Parameters missing from the
+# (`cup1d/configs/cm2026/native_cm2026_forestmpggp_kaiser.yaml`). Parameters missing from the
 # initial conditions (e.g. SiII×SiII) start at their references. After the fit,
 # the parameters close to a prior bound are listed.
 #
@@ -53,7 +53,6 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 from pathlib import Path
 from time import perf_counter
-import numpy as np
 import matplotlib.pyplot as plt
 from IPython.display import display
 from lya_interface.fit import Fit

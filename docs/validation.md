@@ -1,5 +1,33 @@
 # Validation record and limitations
 
+The dated sections below are a record of what was run at the time; settings
+they mention may have changed since. The current state (November 2026):
+
+- Both cup1d emulators are supported: the ForestFlow GP `forest_mpg_gp`
+  (Arinyo coefficients projected to P1D) and the LaCE GP `lace_mpg` (P1D
+  directly; `examples/dr1_cm2026_base_evaluate.yaml`). Both are deterministic
+  Gaussian processes; the ForestFlow cINN (float32, latent draws) is no longer
+  used by the interface.
+- The P3D→P1D quadrature is the `projection` block of the native cup1d YAML;
+  the default is ForestFlow's split Gauss–Legendre `k_mu` rule with 32+32 nodes
+  (|Δχ²| ≤ 0.025 on DESI DR1 against converged settings, cup1d
+  `notebooks/validation/convergence_rebin_quadrature`), not the 96-node Simpson
+  rule of the records below.
+- The generated examples enforce the native training hull
+  (native `use_hull`/`hull_reject` read at run time, expansion `1 + hull_margin` = 1.05).
+- Minimization uses cup1d's Nelder–Mead restarts
+  (`lya_interface.fit_core.minimize_point`), not Powell.
+- The calibrated emulator covariances
+  (`ForestFlow/data/covariance/l1O_cov_forest_mpg_gp.npy`,
+  `LaCE/data/covariance/l1O_cov_CH24_mpgcen_gpr.npy`) are in git and used by
+  the CM2026 examples.
+- Native/interface agreement is checked by
+  `notebooks/tests/hires_forestflow_validation.py` (same rebinned P1D to
+  |ratio − 1| < 1e-4 per bin) and, for `lace_mpg`, by
+  `notebooks/07_dr1_p1d_lace_cobaya_vs_cup1d.py` (χ² at the native best fit,
+  minimization and Gauss–Newton errors). The remaining differences between the
+  two routes are listed in [likelihood_evaluation.md](likelihood_evaluation.md#6-differences-from-the-native-route).
+
 ## Native Vega reference
 
 Captured on 2026-10-07 from
@@ -32,9 +60,9 @@ ForestFlow working-tree changes were preserved.
 The interface now performs one native P1D array projection for all unique
 redshift/grid requests, with endpoint padding for ragged grids, and selects
 cup1d's columnar contaminant/resolution/rebinning kernels for scalar Cobaya
-points. Parameter ordering, latent indices, projection quadrature, covariance,
-blinding and CM2026 data selection are unchanged. The temporarily disabled
-training hull remains a separate explicitly requested configuration change.
+points. Parameter ordering, projection quadrature, covariance, blinding and
+CM2026 data selection were unchanged by this step. (The training hull was
+disabled in the examples at the time; it is enforced again.)
 
 The 24 fast checks include scalar/array projection comparisons for unequal
 axis lengths, both quadratures, reordered redshifts, duplicate requests,
@@ -88,8 +116,8 @@ Validation chains/minimizer/provenance outputs were written under `/tmp`.
 - cup1d `pytest -q -m 'not external_model'`: 38 passed, 1 external regression
   deselected. The full native DESI/GP tutorial regression was not run here.
 - Single-point evaluation, 30 accepted-step MCMC after 5 burn-in accepts, and
-  likelihood-only Powell minimization all completed with the final 96-node
-  configuration. Chain and minimum outputs contain Delta2star, nstar and alphastar.
+  likelihood-only minimization (Powell at the time; now Nelder–Mead) all
+  completed with the 96-node Simpson configuration of that time. Chain and minimum outputs contain Delta2star, nstar and alphastar.
 - Compilation and Git whitespace checks passed. The new GitHub workflows were
   written but not executed remotely in this task.
 - cup1d `make docs` passed with warnings treated as errors. A stale ignored
@@ -106,19 +134,20 @@ their paths, or fail when `LYA_REQUIRE_SCIENTIFIC_ASSETS=1`. No asset is generat
 
 ### CM2026 example update
 
-The new examples inherit native CM2026 defaults with `forest_mpg_cinn` instead of
-`lace_mpg`. Two additional real-asset checks pass: all 53 native fiducial values
+These examples inherited native CM2026 defaults with `forest_mpg_gp` instead of
+`lace_mpg` (a `lace_mpg` example was added later). Two additional real-asset checks pass: all 53 native fiducial values
 and bounds, fixed Planck18 background settings, and the frozen M(z) conversion
 table agree with native cup1d; the actual DESI metadata produces exactly the
 native blinding offsets. The covariance-missing path fails explicitly, as tested.
 The 12 existing real-asset regressions still pass on the preserved small fixture.
 
 The updated walkthrough contains all-redshift native-renderer plots, an optional
-likelihood-only Powell minimization, and a final plot at its actual fitted point.
+minimization (Powell at the time, now Nelder–Mead), and a final plot at its actual fitted point.
 Fast tests exercise both spectra/residual renderers, cache reuse, minimizer
-success/budget failure, and diagnostic-only blinding. The full CM2026 notebook
-and fit **cannot be run end to end locally** until the corrected covariance file
-is supplied. This is not replaced by a covariance-disabled fit. Jupytext source
+success/budget failure, and diagnostic-only blinding. At the time the full CM2026 notebook
+and fit could not be run end to end because the corrected covariance file was
+missing; it has since been supplied (`l1O_cov_forest_mpg_gp.npy`) and the
+CM2026 fits run (notebooks 05–07). Jupytext source
 structure/round trips and local synchronization are checked; only .py is tracked.
 The new helpers were also exercised with real weights on the explicitly separate
 small regression fixture: 11 initial/redshift panels, a converged 162-evaluation
@@ -136,8 +165,8 @@ changes the likelihood. A real P1D+BAO check on the explicit small regression
 fixture also passes, sharing one CAMB provider and preserving separate terms.
 
 The baseline combined example is optional and not a calibrated CM2026 joint-fit
-validation: its P1D covariance is still missing, and P1D/BAO are multiplied under
-an unvalidated independence approximation. The default CM2026 background is
+validation: P1D/BAO are multiplied under an unvalidated independence
+approximation. The default CM2026 background is
 fixed, so its BAO term is constant across the baseline sampled parameters.
 BAO tests require `LYA_BAO_PACKAGES_PATH` pointing to the official installation;
 without this explicit opt-in they skip as optional, not as successful validation.
@@ -166,13 +195,15 @@ the dependency tests independently verify scientific call counts.
 
 96→192 changes raw chi² by at most 0.000168 at these tested points, below the
 initial 0.01 quadrature target. 48 nodes fail that target at the reference and
-upper corner; therefore the interface examples use 96. This does not certify
-every possible configuration, transverse cutoff or production parameter domain.
+upper corner; therefore the examples used 96 at the time. This study is
+superseded by the split Gauss–Legendre `k_mu` default (see the top of this
+page); it does not certify every possible configuration, transverse cutoff or
+production parameter domain.
 
-Native/external parity aligns the **same snapshot, latent assignment and
+Native/external parity aligned the **same snapshot, latent assignment and
 quadrature**, comparing actual emulator inputs and contaminated/rebinned powers
-to 2e-6 relative tolerance (float32 emulation), with physical inputs agreeing at
-1e-13. Independent direct LaCE calculations agree in linear power to 3e-4,
+to 2e-6 relative tolerance (float32 cINN emulation at the time; the GP emulators
+used now are deterministic), with physical inputs agreeing at 1e-13. Independent direct LaCE calculations agree in linear power to 3e-4,
 growth to 2e-5 and H(z) to 1e-10; the direct LaCE dense-z interpolation vs exact
 provider-redshift convention shifts joint chi² by about -0.0231 to -0.0236 over
 the tested As/ns/IGM/H0 points. This is **not** claimed to meet a 0.01 absolute
@@ -192,16 +223,12 @@ not a full compressed-package regression.
 
 ## Important unresolved production choices
 
-With fixed seed/common latent block, realization counts 1000/2000/4000/8000 give
-reference chi² of 2000.6915/1997.0440/1998.4550/2000.6606. Repeats at a fixed
-count are deterministic, but **1000 realizations are not demonstrated converged
-at a 0.01 chi² budget**. The count is an explicit demo/native-compatible estimator
-choice, not a production accuracy guarantee. Do not reinterpret this sensitivity
-as calibrated emulator covariance or retrain as part of installing the interface.
+(The cINN realization-count study was removed with cINN support: the interface
+uses the ForestFlow Gaussian process, which is deterministic.)
 
-- The corrected calibrated ForestFlow covariance asset is absent locally;
-  nonzero-error production validation remains blocked on the user-supplied asset.
-  The demo disables error explicitly, never fabricates calibrated scatter.
+- The small demo (`validation_demo.yaml`) disables emulator error explicitly
+  and never fabricates calibrated scatter; the CM2026 examples use the
+  calibrated covariances.
 - Initial ForestFlow examples admit the documented MPG/domain configuration,
   not arbitrary curvature/radiation/dark-energy/neutrino extensions. The massive
   neutrino bridge check alone does not admit such a full emulator analysis.

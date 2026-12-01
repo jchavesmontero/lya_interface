@@ -71,12 +71,6 @@ class EmulatorFixture:
         return {name:value*gamma if name=="bias" else np.full(gamma.shape,value) for name,value in params.items()}
 
 
-class AlwaysInside:
-    params=EmulatorFixture.emu_params
-    def in_hulls(self,points):
-        return True
-
-
 class ForestFixture(P1DEmulatorTheory):
     def initialize(self):
         from types import SimpleNamespace
@@ -89,7 +83,7 @@ class ForestFixture(P1DEmulatorTheory):
         self.metal_moments=False
         self.n_k=None
         self.integrator=P1DIntegrator(n_k_perp=24)
-        self.hull=AlwaysInside()
+        self.training_domain=None
         self.calls=0
         self.request=None
     def must_provide(self,**requirements):
@@ -155,3 +149,31 @@ def test_numerical_coverage_is_not_silently_rejected():
     with get_model(info) as model:
         with pytest.raises(NumericalCoverageError,match="provider range"):
             model.logposterior({})
+
+
+class NaNEmulatorFixture(EmulatorFixture):
+    """Arinyo coefficients that are not finite above gamma = 1.9."""
+    def evaluate_arinyo(self,inputs):
+        out=super().evaluate_arinyo(inputs)
+        gamma=np.asarray(inputs["gamma"],dtype=float)
+        out["bias"]=np.where(gamma>1.9,np.nan,out["bias"])
+        return out
+
+
+class NaNForestFixture(ForestFixture):
+    def initialize(self):
+        super().initialize()
+        self.set_emulator(NaNEmulatorFixture())
+
+
+def test_non_finite_or_nonphysical_points_are_rejected_not_raised():
+    info=dict(params=dict(As=2e-9,ns=.96,H0=70.,mnu=0.,nrun=0.,
+        igm_gamma_0=dict(prior=dict(min=-1.,max=3.)),p1d_R_coeff_0=0.),
+        theory={"linear":{"external":LinearFixture},"snapshot":{"external":LyaCosmology},"forest":{"external":NaNForestFixture}},
+        likelihood={"data":{"external":LikelihoodFixture}})
+    with get_model(info) as model:
+        assert np.isfinite(model.logposterior({"igm_gamma_0":1.4}).logpost)
+        # NaN emulator output (outside the prior/training domain): rejected
+        assert model.logposterior({"igm_gamma_0":2.}).logpost==-np.inf
+        # non-physical emulator input (gamma < 0): rejected by cup1d's admissible_inputs
+        assert model.logposterior({"igm_gamma_0":-.5}).logpost==-np.inf

@@ -133,7 +133,7 @@ time_native = (perf_counter() - t0) / len(test_points)
 print(f"native: {time_native:.2f} s per point (chi2 + P1D)")
 
 data_z = {key: np.asarray(dataset.z) for key, dataset in like.data.items()}
-data_k = {key: [np.asarray(k) for k in dataset.k_kms] for key, dataset in like.data.items()}
+data_k = {key: [np.asarray(k) for k in dataset.k_ikms] for key, dataset in like.data.items()}
 del analysis, like
 gc.collect();
 

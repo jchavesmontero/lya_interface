@@ -42,14 +42,13 @@ def unavailable(message):
 
 @pytest.fixture(scope="module")
 def model():
-    import forestflow
-    asset = Path(forestflow.__file__).resolve().parents[1]/"data/emulator_models/forest_mpg_cinn.pt"
+    from forestflow.emulator.loading import gp_emulator_path
+    asset = Path(gp_emulator_path("forest_mpg_gp"))
     if not asset.exists():
         unavailable(f"missing real model asset {asset}")
     from lace.configuration import get_nyx_path
     from cup1d.utils.utils import get_path_repo
-    needed = [asset.with_name("forest_mpg_cinn_metadata.npy"), asset.with_name("forest_mpg_cinn_transf.npy"),
-              Path(get_nyx_path())/"IGM_histories.npy"]
+    needed = [Path(get_nyx_path())/"IGM_histories.npy"]
     needed += [Path(get_path_repo("lace"))/"data/sim_suites/Australia20"/name for name in ("IGM_histories.npy", "mpg_emu_cosmo.npy")]
     needed += [Path(get_path_repo("cup1d"))/"data/p1d_measurements/Karacayli2022"/name for name in
                ("final-conservative-p1d-karacayli_etal2021.txt", "final-conservative-covariance-karacayli_etal2021.txt")]
@@ -132,8 +131,8 @@ def test_matching_native_inputs_linear_power_growth_and_projection(model,change)
         summaries=native.get_linP_Mpc_params(z,forest.kp_iMpc)
         for name in ("Delta2_p","n_p"):
             assert row[name]==pytest.approx(summaries[name],rel=3e-4)
-    # Same estimator and stable latent identity (cup1d Emulator.arinyo, as
-    # native): separate, batched, reordered.
+    # Same Arinyo evaluation as native (cup1d Emulator.arinyo): separate,
+    # batched and reordered rows agree.
     columns={name:np.array([row[name] for row in pred["inputs"]]) for name in forest.input_labels}
     ari=forest.emulator.arinyo(columns)
     perm=np.arange(len(zs))[::-1]
@@ -227,41 +226,6 @@ def test_projection_convergence(model,change):
 
 
 @pytest.mark.scientific
-def test_realization_count_sensitivity_is_not_error_covariance(model):
-    from forestflow.model.arinyo import ArinyoModel
-    from forestflow.model.linear import LinearTheoryGrid
-    from forestflow.statistics.p1d import P1D_kms
-    model.logposterior(point())
-    s=model.provider.get_result("lya_cosmology")
-    forest=model.theory["lya_interface.theory.p1d_emulator.P1DEmulatorTheory"]
-    pred=model.provider.get_result("forestflow_p1d")
-    inputs=[dict(r) for r in pred["inputs"]]
-    zs=forest.request.redshifts
-    arinyo=ArinyoModel(s)
-    linear=LinearTheoryGrid(z=np.array(zs),cosmology=s)
-    like=next(iter(model.likelihood.values()))
-    fixed=model.parameterization.input_params()
-    nuisance=route({k:fixed[k] for k in like.mapping},like.mapping)
-    columns={name:np.array([row[name] for row in inputs]) for name in forest.input_labels}
-    values=[]
-    for n in (1000,2000,4000,8000):
-        # the provider's emulator with n latent realizations (copy: the
-        # provider keeps its own sampling options)
-        emulator=forest.emulator.independent_copy()
-        emulator.model.sampling_options={**forest.emulator.model.sampling_options,"Nrealizations":n}
-        ari=emulator.arinyo(columns)
-        rows={z:{k:ari[k][i] for k in ari} for i,z in enumerate(zs)}
-        powers={g.identifier:[P1D_kms(linear,z,np.array(k),arinyo.P3D_Mpc_kpar_kperp,
-            s.get_dkms_diMpc(z),rows[z],integrator=forest.integrator) for z,k in zip(g.redshifts,g.k_ikms)] for g in forest.request.groups}
-        values.append(like.backend.evaluate_from_p1d(powers,pred["context"],nuisance).chi2_data)
-    print("realization-count chi2 1000/2000/4000/8000:",values)
-    assert np.all(np.isfinite(values))
-    # the provider projects on n_k_emu log-spaced k and interpolates (|dchi2| <= 0.0033
-    # in the convergence study); here every k is projected directly
-    assert values[0]==pytest.approx(like.backend.evaluate_from_p1d(pred["powers"],pred["context"],nuisance).chi2_data,abs=0.01)
-
-
-@pytest.mark.scientific
 def test_snapshot_interpolation_resolution(model):
     from lya_interface.cosmology import CobayaCosmologySnapshot
     from forestflow.model.arinyo import ArinyoModel
@@ -308,7 +272,7 @@ def test_noiseless_mock_recovers_injected_nuisance(model):
         total=0.
         for key in injected:
             residual=np.concatenate(observed[key])-np.concatenate(injected[key])
-            total+=gaussian_residual(residual,like.backend.full_chol_Pk_kms[key])[0]
+            total+=gaussian_residual(residual,like.backend.full_chol_P1D_kms[key])[0]
         return total
     result=minimize_scalar(objective,bounds=(-4.2,-3.8),method="bounded",options={"xatol":1e-9})
     assert result.success and abs(result.x+4.)<1e-6 and result.fun<1e-10

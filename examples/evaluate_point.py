@@ -12,7 +12,7 @@ from lya_interface.fit_core import evaluate_point
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("configuration", nargs="?", default="examples/cup1d_evaluate.yaml")
+    parser.add_argument("configuration", nargs="?", default="examples/cup1d_forestmpggp_evaluate.yaml")
     parser.add_argument("--provenance", default=None)
     parser.add_argument("--output", default=None, help="override sampler output prefix")
     parser.add_argument("--packages-path", default=None, help="Cobaya external-data installation directory (for BAO)")

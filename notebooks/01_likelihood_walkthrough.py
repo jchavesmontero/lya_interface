@@ -20,9 +20,9 @@
 #
 # CAMB → immutable cosmology snapshot → native IGM histories → ForestFlow Arinyo coefficients → uncontaminated P1D → cup1d observation model and rebinning → correlated data likelihood.
 #
-# This example inherits cup1d's CM2026 baseline, changing only its emulator alias from `lace_mpg` to `forest_mpg_cinn`. It uses DESI QMLE3, four-node native IGM histories, the baseline contaminants/resolution, rebinning factor 8 and calibrated emulator covariance. The graph still uses CAMB and ForestFlow directly, not a hidden native `Analysis`.
+# This example inherits cup1d's CM2026 baseline, changing only its emulator alias from `lace_mpg` to `forest_mpg_gp`. It uses DESI QMLE3, four-node native IGM histories, the baseline contaminants/resolution, rebinning factor 8 and calibrated emulator covariance. The graph still uses CAMB and ForestFlow directly, not a hidden native `Analysis`.
 #
-# Existing ForestFlow weights, IGM histories, DESI data and `ForestFlow/data/covariance/l1O_cov_forest_mpg_cinn.npy` are required. The covariance is not silently disabled if missing. No cell trains or regenerates assets. Native DESI blinding is preserved for exported star diagnostics; do not unblind fitted results here. Numerical convergence of the 1000-realization estimator is still a separate production accuracy question; see [validation](../docs/validation.md). Start with a fresh kernel and run cells in order.
+# Existing ForestFlow weights, IGM histories, DESI data and `ForestFlow/data/covariance/l1O_cov_forest_mpg_gp.npy` are required. The covariance is not silently disabled if missing. No cell trains or regenerates assets. Native DESI blinding is preserved for exported star diagnostics; do not unblind fitted results here.
 #
 # Optional check: set `USE_DESI_DR2_LYA_BAO = True` below after installing Cobaya's BAO data. P1D and BAO share one CAMB provider; separate component log-likelihoods are displayed. This assumes independence (no P1D–BAO cross-covariance). The CM2026 background is fixed, so this BAO contribution is constant with respect to the baseline sampled parameters. See the README for a BAO-only distance check that varies H0 without requiring ForestFlow covariance.
 
@@ -44,16 +44,16 @@ from lya_interface.fit_core import cup1d_component
 
 # Works when Jupyter starts in the repository or its notebooks directory.
 candidates = [Path.cwd(), *Path.cwd().parents]
-ROOT = next((p for p in candidates if (p / "examples/cup1d_evaluate.yaml").is_file()), None)
+ROOT = next((p for p in candidates if (p / "examples/cup1d_forestmpggp_evaluate.yaml").is_file()), None)
 if ROOT is None:
     import lya_interface
     ROOT = Path(lya_interface.__file__).resolve().parents[2]
-if not (ROOT / "examples/cup1d_evaluate.yaml").is_file():
+if not (ROOT / "examples/cup1d_forestmpggp_evaluate.yaml").is_file():
     raise FileNotFoundError("Open this notebook from the lya_interface checkout.")
 USE_DESI_DR2_LYA_BAO = False  # Optional independence-approximation check.
 BAO_PACKAGES_PATH = None  # Set to your Cobaya data directory, or use its configured default.
 CONFIG = ROOT / "examples" / (
-    "cup1d_desidr2_lya_bao.yaml" if USE_DESI_DR2_LYA_BAO else "cup1d_evaluate.yaml"
+    "cup1d_desidr2_lya_bao.yaml" if USE_DESI_DR2_LYA_BAO else "cup1d_forestmpggp_evaluate.yaml"
 )
 print("Configuration:", CONFIG)
 

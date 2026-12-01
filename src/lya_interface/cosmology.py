@@ -110,14 +110,14 @@ class CobayaCosmologySnapshot(BaseCosmology):
         if np.any(~np.isfinite(k)) or np.any(k < self.k_iMpc[0]) or np.any(k > self.k_iMpc[-1]):
             raise NumericalCoverageError(f"k lies outside snapshot [{self.k_iMpc[0]}, {self.k_iMpc[-1]}] /Mpc; increase configured provider range")
 
-    def compute_linP_Mpc(self, z, k_Mpc, species="bc"):
+    def compute_linP_Mpc(self, z, k_iMpc, species="bc"):
         """Interpolate stored baryon-plus-CDM linear power in Mpc cubed.
 
         Parameters
         ----------
         z : float
             One exact provider redshift.
-        k_Mpc : array-like
+        k_iMpc : array-like
             In-range wavenumbers in 1/Mpc.
         species : {'bc'}, default='bc'
             Snapshot contains only Cobaya's ``delta_nonu`` (bc) spectrum.
@@ -136,8 +136,8 @@ class CobayaCosmologySnapshot(BaseCosmology):
         """
         if species != "bc":
             raise ValueError("snapshot contains linear delta_nonu (bc), not total matter")
-        self.validate_k(k_Mpc)
-        return np.exp(self._splines[self._index(z)](np.log(k_Mpc)))
+        self.validate_k(k_iMpc)
+        return np.exp(self._splines[self._index(z)](np.log(k_iMpc)))
 
     def _background(self, z, values):
         """Gather exact-redshift background values with input shape preserved.

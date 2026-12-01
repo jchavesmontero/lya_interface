@@ -17,6 +17,9 @@ graph. cupix, Vega, and the compressed likelihood are out of scope.
 - Use apply_patch for edits. Preserve native scalar and batch return contracts.
 - Run `pytest -q -m 'not scientific'` for fast checks, then configured scientific
   tests, including actual Cobaya routing/restoration. Record exact revisions.
-- User-facing examples inherit CM2026 with forest_mpg_cinn and preserve native blinding.
+- User-facing examples are generated from cup1d CM2026 YAMLs (`scripts/config_from_cup1d.py`;
+  forest_mpg_gp or lace_mpg) and preserve native blinding. Regenerate them after a
+  native configuration change (the `native_fingerprint` check enforces it).
+- How one evaluation is assembled: `docs/likelihood_evaluation.md`.
   Keep the small unblinded validation_demo separate; never substitute it for a
   baseline analysis or silently disable missing calibrated covariance.

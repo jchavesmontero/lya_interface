@@ -1,6 +1,6 @@
 # Optional combined check. Load with load_configuration/evaluate_point.py.
 # Retains the CM2026 P1D settings and shares its one CAMB provider.
-interface_base: cup1d_evaluate.yaml
+interface_base: cup1d_forestmpggp_evaluate.yaml
 additional_likelihoods:
   bao.desi_dr2.desi_bao_lya: null
 # Both data terms are multiplied as an independence approximation for this check;

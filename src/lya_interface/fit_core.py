@@ -54,6 +54,18 @@ def evaluate_components(model, point):
                                -2 * float(sum(loglikes.values())))
 
 
+def native_args(model):
+    """Native cup1d configuration of the P1D likelihood of a graph, or None.
+
+    The numerical settings of the minimizer and of the error estimate
+    (YAML ``minimizer``, ``errors``) are read from it, as native cup1d.
+    """
+    try:
+        return getattr(cup1d_component(model).backend, "native_args", None)
+    except (ValueError, KeyError, AttributeError):
+        return None
+
+
 def cup1d_component(model):
     """Select the unique cup1d P1D likelihood without relying on ordering.
 
@@ -314,8 +326,8 @@ def minimize_point(
     model,
     initial_point,
     max_evals=10000,
-    neval=1000,
-    chi2_tol=0.1,
+    neval=None,
+    chi2_tol=None,
     verbose=True,
     report_every=100,
     optimization_bounds=None,
@@ -332,10 +344,14 @@ def minimize_point(
     max_evals : int, default=10000
         Maximum number of objective evaluations over all restarts; reaching it
         is not a converged fit.
-    neval : int, default=1000
-        Maximum evaluations of each Nelder--Mead run, as native cup1d.
-    chi2_tol : float, default=0.1
-        Tolerance on ``-2 log posterior``, as native cup1d.
+    neval : int, optional
+        Maximum evaluations of each Nelder--Mead run; default
+        ``minimizer.neval`` of the native configuration (1000), as native
+        cup1d. ``minimizer.xatol`` and ``minimizer.max_restarts`` come from
+        it too (:func:`native_args`).
+    chi2_tol : float, optional
+        Tolerance on ``-2 log posterior``; default ``minimizer.chi2_tol``
+        (0.1).
     verbose : bool, default=True
         Print initial, periodic and final diagnostics without fitted parameters.
     report_every : int, default=100
@@ -461,10 +477,17 @@ def minimize_point(
             last_report = time.perf_counter()
         return value
 
-    from cup1d.inference.minimize import nelder_mead_restarts
+    from cup1d.inference.minimize import inference_setting, nelder_mead_restarts
 
+    args = native_args(model)
+    if neval is None:
+        neval = int(inference_setting(args, "minimizer", "neval"))
+    if chi2_tol is None:
+        chi2_tol = float(inference_setting(args, "minimizer", "chi2_tol"))
     try:
         result = nelder_mead_restarts(objective, start, neval=neval, chi2_tol=chi2_tol,
+                                      xatol=float(inference_setting(args, "minimizer", "xatol")),
+                                      max_restarts=inference_setting(args, "minimizer", "max_restarts"),
                                       log=print if verbose else None)
         fit = SimpleNamespace(x=result.x, success=result.success, nfev=evaluations,
                               message=result.message)

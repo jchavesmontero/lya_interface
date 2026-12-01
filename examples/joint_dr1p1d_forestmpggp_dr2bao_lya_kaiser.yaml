@@ -38,7 +38,7 @@ additional_likelihoods:
     prior_policy: external
     # Silicon biases, betas and decorrelation of Vega are the cup1d Kaiser
     # histories (same p1d_ parameters as the P1D likelihood) at z_eff.
-    metal_model: native_cm2026_forestmpggp_kaiser_beta.yaml
+    metal_model: cup1d:configs/cm2026/native_cm2026_forestmpggp_kaiser_beta.yaml
     parameter_mapping:
       ap: ap
       at: at

@@ -8,11 +8,16 @@ The example throughout is `hires_forestflow` (DESI DR1 QMLE3 + Karacayli2022,
 |---|---|
 | `config_from_cup1d.py` | Writes the interface YAML equivalent to a native cup1d YAML, or syncs the `As`/`ns` priors of hand-written examples. |
 | `prepare_mcmc.py` | Prepares a run folder: best fit (minimized if missing, or with `--force`), Gauss-Newton and proposal covariances, production YAML, best-fit figure. Same code as the notebook (`lya_interface.mcmc_setup`). |
-| `run_mcmc.py` | Runs a Cobaya MCMC from a production YAML: `--test` (short chain), production (MPI, resumes), `--status` (convergence). |
+| `run_mcmc.py` | Runs a Cobaya MCMC from a production YAML: `--new-chain` (creates the next `chain_<n>/` folder with frozen copies of the YAML, proposal covariance, prior bounds and resolved native configuration), `--test` (short chain in `test/`), production (MPI, one chain per rank, only inside a `chain_<n>/` folder, resumes), `--status` (convergence), `--check-resume`. |
+| `chain_diagnostics.py` | Diagnostics of a (possibly unconverged) run from its chain files only (no model, emulator or MPI; fine on a login node): `summary.txt` (settings, convergence history, stuck chains, worst-mixing parameters, mass at prior edges, learned vs initial proposal widths) and trace/R-1 figures in `RUN_DIR/diagnostics/<chain folder>/`. |
+| `chain_plots.py` | Posterior figures of a run, with cup1d's `cup1d.postprocessing.posterior`: best fit against the data (needs the emulator; `--no-best-fit` skips it), star parameters (`--unblind` for the literature comparison of blinded data), parameters vs star parameters, IGM histories, metals/HCD at z=3, resolution coefficients, correlation matrix, percentiles; in `RUN_DIR/plots/<chain folder>/`. |
 | `thread_scaling.py` | Times one likelihood call against the number of OpenMP threads, to choose chains x threads per node. |
+| `check_dependency_revisions.py` | CI helper: checks that the installed cup1d, LaCE and ForestFlow checkouts are at the pinned commit SHAs. |
 | `nersc/prepare_job.sh` | Slurm job (debug queue) running `prepare_mcmc.py --force` (`REUSE=1`: keep the saved best fit). |
-| `nersc/job_log.sh` | Sourced by both jobs: log header (job, nodes, commits) and copies of the log in `RUN_DIR/logs`. |
-| `nersc/mcmc_job.sh` | Slurm job for Perlmutter CPU nodes that resubmits itself until the run converges. |
+| `nersc/job_log.sh` | Sourced by the jobs: log header (job, nodes, commits) and copies of the log in `RUN_DIR/logs`. |
+| `nersc/mcmc_job.sh` | Slurm job for Perlmutter CPU nodes that resubmits itself until the run converges (`MODE=test`: short chain in `test/`; `NEW_CHAIN=1`: start a new `chain_<n>/`). |
+| `nersc/mcmc_job_test.sh` | The production job for 30 minutes in the debug queue, without resubmission (`MAX_JOBS=1`); its time counts for the chain. |
+| `nersc/HOWTO.md` | The NERSC commands in order. |
 
 ## NERSC in three steps
 
@@ -38,7 +43,9 @@ folder and the branch and commit of the four repositories.
    sbatch --qos=debug --time=00:30:00 --export=ALL,MODE=test scripts/nersc/mcmc_job.sh
    ```
    Check `logs/lya_mcmc-<jobid>.out`: acceptance rate, time per step, status report.
-3. **Production** (resubmits itself until converged):
+3. **Production** in its own `RUN_DIR/chain_<n>/` folder: start it with
+   `sbatch --export=ALL,NEW_CHAIN=1 scripts/nersc/mcmc_job_test.sh` (30 min,
+   debug queue), then resume it with the self-resubmitting job:
    ```bash
    sbatch scripts/nersc/mcmc_job.sh
    ```
@@ -247,9 +254,10 @@ squeue -u $USER
 ```
 
 Cobaya's log prints the acceptance rate (aim for ~0.2-0.3) and R-1 at every
-convergence check. Outputs in `RUN_DIR/chains/`: `mcmc.<i>.txt` (chain of rank
+convergence check. Outputs in `RUN_DIR/chain_<n>/`: `mcmc.<i>.txt` (chain of rank
 i), `mcmc.covmat` (learned covariance), `mcmc.checkpoint`, `mcmc.progress`,
-`mcmc.updated.yaml`.
+`mcmc.updated.yaml`. `python scripts/chain_diagnostics.py $RUN_DIR` summarizes
+the latest chain (stuck chains, worst-mixing parameters).
 
 **R-1 (Gelman-Rubin).** Ratio of the spread of the parameter means between
 chains to the spread of the samples within a chain, for the worst combination
@@ -261,10 +269,11 @@ limits < `Rminus1_cl_stop`. To tighten to 0.01 afterwards: set
 
 ### 10. Analysis
 
-Section 4 of the MCMC notebook, with `TEST_PREFIX` replaced by
-`OUT_DIR / "chains/mcmc"`: `cobaya.load_samples(prefix, skip=0.3,
+`python scripts/chain_plots.py $RUN_DIR` (figures of the latest `chain_<n>`),
+or section 4 of the MCMC notebook with `TEST_PREFIX` replaced by
+`OUT_DIR / "chain_<n>/mcmc"`: `cobaya.load_samples(prefix, skip=0.3,
 to_getdist=True)`. Star parameters (`Delta2star`, `nstar`, `alphastar`) are
-blinded. The comparison with the native emcee chains is still to do.
+blinded when the data are. The comparison with the native emcee chains is still to do.
 
 ## Troubleshooting
 

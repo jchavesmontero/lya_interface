@@ -24,17 +24,17 @@ def backend(include_logdet=False, rebin=1, emu_type="block", emu_factor=0., erro
     ks = [np.array([.001, .002]), np.array([.001, .002, .003])]
     full_cov = np.eye(5)*2
     full_cov[0, 3] = full_cov[3, 0] = .8
-    data = SimpleNamespace(z=np.array([3., 2.]), k_kms=ks,
-        k_kms_min=[k*.9 for k in ks], k_kms_max=[k*1.1 for k in ks],
-        Pk_kms=[np.array([4., 5.]), np.array([6., 7., 8.])], Pksmooth_kms=None,
-        covstat_Pk_kms=[full_cov[:2,:2], full_cov[2:,2:]],
-        cov_Pk_kms=[full_cov[:2,:2], full_cov[2:,2:]],
-        full_Pk_kms=np.array([4.,5.,6.,7.,8.]), full_cov_stat_Pk_kms=full_cov,
-        full_cov_Pk_kms=full_cov, full_zs=np.array([3.,3.,2.,2.,2.]),
-        full_k_kms=np.concatenate(ks))
+    data = SimpleNamespace(z=np.array([3., 2.]), k_ikms=ks,
+        k_ikms_min=[k*.9 for k in ks], k_ikms_max=[k*1.1 for k in ks],
+        P1D_kms=[np.array([4., 5.]), np.array([6., 7., 8.])], P1Dsmooth_kms=None,
+        cov_stat_P1D_kms=[full_cov[:2,:2], full_cov[2:,2:]],
+        cov_P1D_kms=[full_cov[:2,:2], full_cov[2:,2:]],
+        full_P1D_kms=np.array([4.,5.,6.,7.,8.]), full_cov_stat_P1D_kms=full_cov,
+        full_cov_P1D_kms=full_cov, full_zs=np.array([3.,3.,2.,2.,2.]),
+        full_k_ikms=np.concatenate(ks))
     return ExternalP1DLikelihood({"a": data}, Contaminants(), Systematics(),
         cov_factor=dict(z=[2.,3.], val_stat=[1.,1.], val_syst=[1.,1.], val_emu=[emu_factor,emu_factor], val_full=[1.,1.]),
-        emulator_covariance=error if error is not None else dict(zz_zk=np.array([2.,3.]), k_Mpc_zk=np.array([.1,.2]), cov_zk=np.eye(2)),
+        emulator_covariance=error if error is not None else dict(zz_zk=np.array([2.,3.]), k_iMpc_zk=np.array([.1,.2]), cov_zk=np.eye(2)),
         fiducial_conversion=lambda z: 70., configuration_id="fixture", include_logdet=include_logdet,
         k_rebin_factor=rebin, emu_cov_type=emu_type)
 
@@ -48,10 +48,10 @@ def test_external_order_ragged_full_covariance_and_determinant():
     model = b.apply_observation_model(p, ctx, {"R_coeff_0": 0.})
     np.testing.assert_array_equal(np.concatenate(model["a"]), (30*np.arange(1,6)+7)*11)
     result = b.evaluate_from_p1d(p, ctx, {"R_coeff_0":0.})
-    residual = b.data["a"].full_Pk_kms - np.concatenate(model["a"])
-    expected = residual @ np.linalg.solve(b.data["a"].full_cov_Pk_kms, residual)
+    residual = b.data["a"].full_P1D_kms - np.concatenate(model["a"])
+    expected = residual @ np.linalg.solve(b.data["a"].full_cov_P1D_kms, residual)
     assert result.chi2_data == pytest.approx(expected, rel=1e-14)
-    assert result.logdet_cov == pytest.approx(np.linalg.slogdet(b.data["a"].full_cov_Pk_kms)[1])
+    assert result.logdet_cov == pytest.approx(np.linalg.slogdet(b.data["a"].full_cov_P1D_kms)[1])
     assert result.loglike == -.5*(result.chi2_data+result.logdet_cov)
     assert result.ndata == 5 and result.valid
     with pytest.raises(ValueError, match="identity"):
@@ -72,13 +72,13 @@ def test_rebin_and_shared_native_covariance():
 def test_nonzero_full_emulator_covariance_uses_selected_z_k_indices():
     relative=np.eye(5)*.001
     relative[2,4]=relative[4,2]=.0002
-    error=dict(zz_zk=np.array([2.,2.,2.,3.,3.]),k_Mpc_zk=np.array([.05,.16,.23,.07,.14]),cov_zk=relative)
+    error=dict(zz_zk=np.array([2.,2.,2.,3.,3.]),k_iMpc_zk=np.array([.05,.16,.23,.07,.14]),cov_zk=relative)
     b=backend(emu_type="full",emu_factor=.5,error=error)
     indices=[3,4,0,1,2]
-    power=b.data["a"].full_Pk_kms
+    power=b.data["a"].full_P1D_kms
     expected=relative[np.ix_(indices,indices)]*power[:,None]*power[None,:]*.5**2
-    np.testing.assert_allclose(b.emu_full_cov_Pk_kms["a"],expected,rtol=1e-14)
-    np.testing.assert_allclose(b.full_cov_Pk_kms["a"],b.data["a"].full_cov_Pk_kms+expected,rtol=1e-14)
+    np.testing.assert_allclose(b.emu_full_cov_P1D_kms["a"],expected,rtol=1e-14)
+    np.testing.assert_allclose(b.full_cov_P1D_kms["a"],b.data["a"].full_cov_P1D_kms+expected,rtol=1e-14)
 
 
 def test_serialized_grid_fingerprints_detect_tampering():
@@ -174,3 +174,17 @@ def test_projection_analytic_normalization_convergence():
         value=integrator(None,3.,np.array([.1,.2]),lambda lin,z,kp,kt,p:np.exp(-kt**2))
         errors.append(abs(value[0,0]-expected))
     assert errors[-1] < errors[0] and errors[-1] < 1e-7
+
+
+def test_non_finite_prediction_rejects_the_point():
+    """NaN/inf before or after the observation model: loglike -inf, not an exception."""
+    b = backend()
+    r = b.get_prediction_request()
+    ctx = PredictionContext(r.identity, (2.,3.), (.8,.7), (65.,70.))
+    for bad in (np.nan, np.inf):
+        result = b.evaluate_from_p1d({"a": [np.array([1., bad]), np.array([3.,4.,5.])]}, ctx, {"R_coeff_0": 0.})
+        assert not result.valid and result.loglike == -np.inf
+    # overflow inside the observation model
+    b.model_syst = SimpleNamespace(get_contamination=lambda zs, ks, **kw: [np.full(len(k), np.inf) for k in ks])
+    result = b.evaluate_from_p1d({"a": [np.array([1., 2.]), np.array([3.,4.,5.])]}, ctx, {"R_coeff_0": 0.})
+    assert not result.valid and result.loglike == -np.inf

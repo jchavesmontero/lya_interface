@@ -417,7 +417,7 @@ def data_k_range(args, z=3.0):
     ks = []
     for label in args.data_label:
         data = set_p1d(args, label)
-        for zz, k in zip(data.z, data.k_kms):
+        for zz, k in zip(data.z, data.k_ikms):
             if abs(float(zz) - z) < 1e-3:
                 ks.append(np.asarray(k))
     if not ks:
@@ -470,11 +470,11 @@ def best_fit_entries(model, point):
     entries = []
     for key, data in backend.data.items():
         for i, z in enumerate(data.z):
-            pk = np.asarray(data.Pk_kms[i])
+            pk = np.asarray(data.P1D_kms[i])
             mod = np.asarray(powers[key][i])
-            chi2, _ = gaussian_residual(pk - mod, backend.chol_Pk_kms[key][i])
-            entries.append(P1DBin(key, i, float(z), np.asarray(data.k_kms[i]), pk, mod,
-                                  np.sqrt(np.diag(backend.cov_Pk_kms[key][i])), float(chi2),
+            chi2, _ = gaussian_residual(pk - mod, backend.chol_P1D_kms[key][i])
+            entries.append(P1DBin(key, i, float(z), np.asarray(data.k_ikms[i]), pk, mod,
+                                  np.sqrt(np.diag(backend.cov_P1D_kms[key][i])), float(chi2),
                                   len(pk), "C0", 0.0))
     return entries, goodness_of_fit(model, point)
 

@@ -1,19 +1,35 @@
 """Figures of a Cobaya graph at a point (P1D, Vega, star-parameter ellipses).
 
-Importing this module sets the house matplotlib style (STIX fonts).
+Every figure uses cup1d's house matplotlib style (STIX fonts).
 """
 
 import numpy as np
-from matplotlib import rcParams
 from lya_interface.errors import propagate_local_errors
 from lya_interface.fit_core import (cup1d_component, evaluate_point, format_goodness_of_fit,
                                     goodness_of_fit, is_blinded, star_values, vega_component,
                                     vega_inputs)
 
-rcParams["mathtext.fontset"] = "stix"
-rcParams["font.family"] = "STIXGeneral"
+from cup1d.postprocessing.style import styled
 
 
+def _p1d_bins(model, point):
+    """cup1d P1D bins (data, observed model, marginal errors, block chi2) at a point."""
+    from cup1d.likelihood.external import gaussian_residual
+    from cup1d.postprocessing.p1d import P1DBin
+
+    _, powers = evaluate_point(model, point)
+    backend = cup1d_component(model).backend
+    bins = []
+    for key, data in backend.data.items():
+        for i, z in enumerate(data.z):
+            k, pk, mod = (np.asarray(v) for v in (data.k_ikms[i], data.P1D_kms[i], powers[key][i]))
+            chi2, _ = gaussian_residual(pk - mod, backend.chol_P1D_kms[key][i])
+            bins.append(P1DBin(key, i, float(z), k, pk, mod,
+                               np.sqrt(np.diag(backend.cov_P1D_kms[key][i])), chi2, len(k), "C0", 0.0))
+    return bins
+
+
+@styled
 def plot_point(model, point, *, residuals=False, title=None):
     """Plot every selected redshift with cup1d's maintained panel renderers.
 
@@ -37,32 +53,9 @@ def plot_point(model, point, *, residuals=False, title=None):
     not equal the correlated joint chi2 displayed in the figure title.
     Neither fitted cosmology nor unblinded derived parameters are displayed.
     """
-    from cup1d.likelihood.external import gaussian_residual
-    from cup1d.postprocessing.p1d import P1DBin, plot_p1d_spectra, plot_p1d_residuals
+    from cup1d.postprocessing.p1d import plot_p1d_spectra, plot_p1d_residuals
 
-    result, powers = evaluate_point(model, point)
-    backend = cup1d_component(model).backend
-    bins = []
-    for key, data in backend.data.items():
-        for i, z in enumerate(data.z):
-            chi2, _ = gaussian_residual(
-                np.asarray(data.Pk_kms[i]) - powers[key][i], backend.chol_Pk_kms[key][i]
-            )
-            bins.append(
-                P1DBin(
-                    key,
-                    i,
-                    float(z),
-                    np.asarray(data.k_kms[i]),
-                    np.asarray(data.Pk_kms[i]),
-                    np.asarray(powers[key][i]),
-                    np.sqrt(np.diag(backend.cov_Pk_kms[key][i])),
-                    chi2,
-                    len(data.k_kms[i]),
-                    "C0",
-                    0.0,
-                )
-            )
+    bins = _p1d_bins(model, point)
     renderer = plot_p1d_residuals if residuals else plot_p1d_spectra
     fig, axes = renderer(bins, panels=True, fontsize=14, print_chi2=False)
     statistics = goodness_of_fit(model, point)
@@ -75,6 +68,7 @@ def plot_point(model, point, *, residuals=False, title=None):
     return fig, axes
 
 
+@styled
 def plot_point_with_residuals(model, point, ncols=4, title=None):
     """Plot ``k P1D / pi`` and the relative residual for every redshift.
 
@@ -104,57 +98,17 @@ def plot_point_with_residuals(model, point, ncols=4, title=None):
     ``sigma / model``; the per-redshift chi2 uses the same marginal blocks, so
     their sum need not equal the correlated joint chi2 in the title.
     """
-    import matplotlib.pyplot as plt
-    from matplotlib.ticker import MaxNLocator
-    from cup1d.likelihood.external import gaussian_residual
+    from cup1d.postprocessing.p1d import plot_p1d_with_residuals
 
-    result, powers = evaluate_point(model, point)
-    backend = cup1d_component(model).backend
-    entries = []
-    several = len(backend.data) > 1
-    for order, (key, data) in enumerate(backend.data.items()):
-        for i, z in enumerate(data.z):
-            k = np.asarray(data.k_kms[i])
-            pk = np.asarray(data.Pk_kms[i])
-            mod = np.asarray(powers[key][i])
-            err = np.sqrt(np.diag(backend.cov_Pk_kms[key][i]))
-            chi2, _ = gaussian_residual(pk - mod, backend.chol_Pk_kms[key][i])
-            label = f"{key} " if several else ""
-            entries.append((order, float(z), label, k, pk, mod, err, chi2))
-    # grouped by data set, then by redshift
-    entries.sort(key=lambda e: (e[0], e[1]))
-    entries = [entry[1:] for entry in entries]
-    nrows = -(-len(entries) // ncols)
-    fig = plt.figure(figsize=(4.2 * ncols, 4.2 * nrows))
-    outer = fig.add_gridspec(nrows, ncols, left=0.06, right=0.99, bottom=0.05,
-                             top=0.88, wspace=0.28, hspace=0.3)
-    spectra = []
-    for n, (z, label, k, pk, mod, err, chi2) in enumerate(entries):
-        inner = outer[n // ncols, n % ncols].subgridspec(2, 1, height_ratios=(3, 1), hspace=0)
-        top = fig.add_subplot(inner[0])
-        bottom = fig.add_subplot(inner[1], sharex=top)
-        top.errorbar(k, k * pk / np.pi, k * err / np.pi, fmt="o", ms=3, capsize=2, color="C0", label="data")
-        top.plot(k, k * mod / np.pi, color="C1", label="model")
-        top.set_title(f"{label}z={z:.1f}  $\\chi^2$={chi2:.1f}/{len(k)}", fontsize=10)
-        top.tick_params(labelbottom=False)
-        bottom.errorbar(k, pk / mod - 1, err / mod, fmt="o", ms=3, capsize=2, color="C0")
-        bottom.axhline(0, color="C1", lw=1)
-        bottom.axhspan(-0.01, 0.01, color="gray", alpha=0.2, lw=0)
-        bottom.set_ylim(-0.1, 0.1)
-        bottom.set_yticks([-0.05, 0, 0.05])
-        top.yaxis.set_major_locator(MaxNLocator(prune="lower"))
-        if n % ncols == 0:
-            top.set_ylabel(r"$k P_{1D}/\pi$")
-            bottom.set_ylabel("data/model - 1")
-        if n >= len(entries) - ncols:
-            bottom.set_xlabel(r"$k_\parallel$ [s/km]")
-        spectra.append(top)
-    spectra[0].legend(fontsize=8)
-    prefix = "" if title is None else title + "\n"
-    fig.suptitle(prefix + format_goodness_of_fit(goodness_of_fit(model, point), multiline=True))
-    return fig, np.array(spectra)
+    fig, spectra = plot_p1d_with_residuals(
+        _p1d_bins(model, point), ncols=ncols,
+        title=("" if title is None else title + "\n")
+        + format_goodness_of_fit(goodness_of_fit(model, point), multiline=True),
+    )
+    return fig, spectra
 
 
+@styled
 def plot_star_ellipse(model, point, local_errors, ax=None, label=None, color=None,
                       levels=None, unblind=False, nsigma=(1, 2)):
     """Plot the local-error ellipses of ``(n_star, Delta2_star)`` and the minimum.
@@ -238,6 +192,7 @@ def _contours(levels, nsigma):
     return [({"nsigma": n}, f"{n:g}$\\sigma$") for n in nsigma]
 
 
+@styled
 def plot_vega_point(model, point, title=None):
     """Plot every Vega correlation against its data in four mu wedges.
 
@@ -278,6 +233,7 @@ def plot_vega_point(model, point, title=None):
 _STAR_LABELS = {"Delta2star": r"$\Delta^2_\star$", "nstar": r"$n_\star$"}
 
 
+@styled
 def plot_local_triangle(model, point, local_errors, parameters=("Delta2star", "nstar", "ap", "at"),
                         axes=None, label=None, color=None, levels=None,
                         unblind=False, labels=None, nsigma=(1, 2)):

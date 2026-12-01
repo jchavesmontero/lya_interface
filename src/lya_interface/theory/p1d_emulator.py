@@ -25,33 +25,42 @@ def diagnostic_column_name(quantity, redshift):
 class P1DEmulatorTheory(Theory):
     """Provide deterministic raw-P1D products to Cobaya graphs.
 
-    ``emulator_label`` is any label of :func:`cup1d.emulator.factory.set_emulator`:
-    a ForestFlow bundle (``forest_mpg_cinn``, ``forest_mpg_gp``: emulated
-    Arinyo coefficients projected to P1D) or a LaCE Gaussian process
-    (``lace_mpg``: P1D emulated directly). The emulator, its inputs
+    The emulator is that of the native configuration (``emulator_label`` of
+    ``native_config``): the ForestFlow Gaussian process (``forest_mpg_gp``:
+    emulated Arinyo coefficients projected to P1D with the ``projection``
+    quadrature) or the LaCE Gaussian process (``lace_mpg``: P1D emulated
+    directly). An ``emulator_label`` in the Cobaya YAML must agree with it.
+    A generated YAML stores ``native_fingerprint``, the hash of the resolved
+    native configuration; initialization fails if it changed (regenerate the
+    YAML with ``scripts/config_from_cup1d.py``). The emulator, its inputs
     (:func:`cup1d.theory.emulator_inputs.emulator_inputs` with the Cobaya
     cosmology snapshot), the Arinyo coefficients
-    (:meth:`cup1d.emulator.factory.Emulator.arinyo`, one latent block for
-    every row) and the training hull are those of native cup1d. With LaCE
+    (:meth:`cup1d.emulator.factory.Emulator.arinyo`) and the training hull
+    are those of native cup1d. With LaCE
     there are no Arinyo coefficients: the coefficient and Arinyo products are
     ``None`` and the bias diagnostics NaN.
     """
     stop_at_error: bool = True
     native_config: str | None = None
+    # hash of the resolved native configuration at generation
+    # (lya_interface.from_cup1d); checked at initialize, None skips the check
+    native_fingerprint: str | None = None
     parameter_definitions: dict = {}
-    emulator_label: str = "forest_mpg_cinn"
-    # cINN latent sampling (ForestFlow's P1DEmulator options); None: the
-    # bundle default number of realizations, as native cup1d
-    realizations: int | None = None
-    seed: int = 0
+    # None: the emulator_label of native_config (a value must agree with it)
+    emulator_label: str | None = None
+    # ForestFlow P3D-to-P1D quadrature (cup1d.theory.projection.make_integrator):
+    # the ``projection`` block of the native YAML, written by the generator
     projection: dict = {}
-    # as native cup1d's Theory: hull of the training points expanded by
-    # 1 + hull_margin about their mean (cup1d.emulator.hull.Hull)
-    hull_margin: float = 0.05
-    enforce_training_hull: bool = True
+    # training hull (cup1d.emulator.hull.TrainingDomain, as native cup1d's
+    # Theory): None takes use_hull, hull_reject and hull_margin of the native
+    # configuration at run time; a value overrides it (tests, diagnostics)
+    use_hull: bool | None = None
+    hull_reject: bool | None = None
+    hull_margin: float | None = None
+    # admitted range of the cosmological parameters
+    # (cup1d.theory.theory.cosmology_domain, written by the generator)
     cosmology_domain: dict = {}
     derived_redshifts: list = []
-    n_k_projection: int | None = None
 
     def initialize(self):
         """Load IGM models, the cup1d emulator and the native P1D integrator.
@@ -59,24 +68,39 @@ class P1DEmulatorTheory(Theory):
         Raises
         ------
         ValueError
-            If configuration, emulator options, domain definitions, or
-            emulator inputs are incompatible.
+            If configuration, domain definitions, or emulator inputs are
+            incompatible, or ``emulator_label`` differs from the native one.
+        lya_interface.cup1d_bridge.NativeConfigurationChanged
+            If the native configuration changed after this YAML was
+            generated (``native_fingerprint``): regenerate it.
         """
-        from cup1d.emulator.factory import FORESTFLOW_LABELS, set_emulator
+        from cup1d.emulator.factory import set_emulator
         if not self.native_config or not self.parameter_definitions:
             raise ValueError("native_config and explicit parameter_definitions are required")
-        if self.realizations is not None and (not isinstance(self.realizations, int) or self.realizations < 1):
-            raise ValueError("realizations must be a positive integer (or null: the bundle default)")
-        native_args, igm_names, nuisance = native_configuration(self.native_config)
+        native_args, igm_names, nuisance = native_configuration(
+            self.native_config, native_fingerprint=self.native_fingerprint)
+        if self.emulator_label is not None and self.emulator_label != native_args.emulator_label:
+            raise ValueError(
+                f"emulator_label {self.emulator_label!r} of the Cobaya YAML differs from "
+                f"{native_args.emulator_label!r} of the native configuration {self.native_config}"
+            )
+        self.emulator_label = native_args.emulator_label
+        self.native_args = native_args
+        # training hull: the native settings unless overridden in this YAML
+        for name in ("use_hull", "hull_reject", "hull_margin"):
+            if getattr(self, name) is None:
+                setattr(self, name, getattr(native_args, name))
+        self.use_hull, self.hull_reject = bool(self.use_hull), bool(self.hull_reject)
+        self.hull_margin = float(self.hull_margin)
+        self.training_domain = None
         self.igm = make_igm(native_args, igm_names)
         self.registry = registry_for(native_args, self.parameter_definitions, igm_names, nuisance)
         # The Kaiser metal model of the P1D likelihood needs k_perp moments
         # from the same projection; compute them only when it is selected.
         self.metal_moments = native_args.fid_cont.get("metal_model_type") == "Kaiser"
-        # As native cup1d's n_k_emu: project on this many log-spaced k per
+        # native cup1d's n_k_emu: project on this many log-spaced k per
         # redshift and interpolate to the rebinning grid (None: every k).
-        self.n_k = (self.n_k_projection if self.n_k_projection is not None
-                    else getattr(native_args, "n_k_emu", None))
+        self.n_k = getattr(native_args, "n_k_emu", None)
         self.mapping = self.registry.mapping("IGM")
         if not {"H0", "ombh2", "omch2", "mnu", "nnu", "omk", "nrun"} <= set(self.cosmology_domain):
             raise ValueError("declare the admitted background, radiation, neutrino and running domain explicitly")
@@ -84,12 +108,8 @@ class P1DEmulatorTheory(Theory):
             if len(bounds) != 2 or not np.all(np.isfinite(bounds)) or bounds[0] > bounds[1]:
                 raise ValueError(f"invalid supported domain for {name}")
         self.params = {k: None for k in self.mapping}
-        # the emulator of native cup1d; the cINN latent-sampling options
-        # reach ForestFlow's P1DEmulator (sampling_options)
-        options = {}
-        if self.emulator_label in FORESTFLOW_LABELS:
-            options = dict(seed=self.seed, Nrealizations=self.realizations)
-        self.set_emulator(set_emulator(self.emulator_label, **options))
+        # the emulator of native cup1d, with the projection of this YAML
+        self.set_emulator(set_emulator(self.emulator_label, projection=self.projection))
         if self.metal_moments and not self.emulator.forestflow:
             raise ValueError("the Kaiser metal model needs a ForestFlow emulator")
         from cup1d.theory.projection import make_integrator
@@ -106,7 +126,8 @@ class P1DEmulatorTheory(Theory):
         """Use a cup1d emulator (or a model wrapped by ``as_emulator``).
 
         Sets the emulator inputs, pivot, maximum ``k_parallel`` and redshift
-        coverage.
+        coverage (``Emulator.zmin``/``zmax``, the domain native cup1d checks
+        at setup).
 
         Parameters
         ----------
@@ -122,9 +143,10 @@ class P1DEmulatorTheory(Theory):
             raise ValueError("unsupported emulator input labels")
         self.kp_iMpc = float(self.emulator.kp_Mpc)
         # ForestFlow: P1D fitting cut of the bundle; LaCE: its k range
-        self.kmax_iMpc = float(self.emulator.kmax_1d_iMpc if self.emulator.forestflow
-                               else self.emulator.kmax_Mpc)
-        self.zmax = float(getattr(self.emulator, "zmax", 4.6))
+        # (checked once at setup, cup1d.emulator.factory.check_emulator_k_range)
+        self.kmax_iMpc = self.emulator.kmax_iMpc
+        self.zmin = self.emulator.zmin
+        self.zmax = self.emulator.zmax
 
     def get_can_support_params(self):
         """Declare public IGM coefficient names.
@@ -204,14 +226,43 @@ class P1DEmulatorTheory(Theory):
                                      | set(self.derived_redshifts)))
         if not self.redshifts:
             raise ValueError("the P1D emulator theory requires coefficient or P1D redshifts")
-        if self.enforce_training_hull:
-            from cup1d.emulator.hull import Hull
-            from cup1d.emulator.utils_sims import get_training_hc
-            # the construction of native cup1d (Theory.__init__, set_fid_cosmo)
-            points = get_training_hc(self.emulator.suite)[1]
-            self.hull = Hull(zs=np.array(self.redshifts), data_hull=points,
-                             suite=self.emulator.suite, extra_factor=1.0 + self.hull_margin)
+        # setup checks of native cup1d: redshift coverage and k range of the
+        # emulator (configuration errors, not rejected points)
+        self.emulator.check_redshifts(self.redshifts)
+        if self.request is not None:
+            self._check_k_range()
+        if self.use_hull:
+            from cup1d.emulator.hull import TrainingDomain
+            # the training domain of native cup1d (Theory.set_fid_cosmo)
+            self.training_domain = TrainingDomain.for_emulator(
+                self.emulator, self.redshifts, margin=self.hull_margin, reject=self.hull_reject)
         return {"lya_cosmology": {"redshifts": list(self.redshifts)}}
+
+    def _check_k_range(self):
+        """Native cup1d's setup check of the evaluated k against the emulator range.
+
+        The requested (fine) grids, converted with the fiducial ``M(z)`` of
+        ``fid_cosmo_label`` (:func:`cup1d.emulator.factory.check_emulator_k_range`).
+        """
+        from cup1d.emulator.factory import check_emulator_k_range
+        args = getattr(self, "native_args", None)
+        if args is None:  # hand-built test components
+            return
+        from lace.cosmo.cosmology import Cosmology
+        cosmo = Cosmology(cosmo_label=args.fid_cosmo_label)
+        rows = [(group.identifier, float(z), np.asarray(k))
+                for group in self.request.groups for z, k in zip(group.redshifts, group.k_ikms)]
+        check_emulator_k_range(self.emulator, rows, cosmo.get_dkms_dMpc)
+
+    @property
+    def hull_checks(self):
+        """Points checked against the training hull (as native ``Theory.hull_checks``)."""
+        return 0 if self.training_domain is None else self.training_domain.checks
+
+    @property
+    def hull_rejections(self):
+        """Checked points outside the training hull (rejected or kept)."""
+        return 0 if self.training_domain is None else self.training_domain.outside
 
     def initialize_with_provider(self, provider):
         """Store the Cobaya provider supplying immutable cosmology snapshots.
@@ -238,26 +289,27 @@ class P1DEmulatorTheory(Theory):
 
         Notes
         -----
-        Inputs are admitted against explicit cosmology bounds, redshift
-        coverage, physical IGM constraints, and optionally the native hull.
-        The Arinyo coefficients come from ``emulator.arinyo`` (as native
-        cup1d): a cINN draws latent block zero for every redshift, so the
-        output is invariant to request ordering and batching. Domain failures
-        produce a valid immutable rejection product instead of invoking a
-        second CAMB calculation.
+        The point is checked as in native cup1d, with cup1d's functions:
+        cosmology domain (:func:`cup1d.theory.theory.cosmology_domain`),
+        physical emulator inputs
+        (:func:`cup1d.theory.emulator_inputs.admissible_inputs`), training
+        hull (:class:`cup1d.emulator.hull.TrainingDomain`, which counts and,
+        with ``hull_reject: false``, keeps outside points) and a finite,
+        positive emulator P1D (:func:`cup1d.theory.projection.admissible_p1d`).
+        A rejected point produces a valid immutable rejection product (no
+        second CAMB calculation); configuration errors raise.
         """
-        from forestflow.model.arinyo import ArinyoModel
-        from forestflow.model.linear import LinearTheoryGrid
+        from cup1d.theory.emulator_inputs import admissible_inputs
+        from cup1d.theory.projection import InvalidPrediction
         snapshot = self.provider.get_result("lya_cosmology")
         try:
             for name, bounds in self.cosmology_domain.items():
                 value = params_values[name]
                 if not bounds[0] <= value <= bounds[1]:
                     raise ModelDomainError(f"{name} outside explicitly admitted cosmology domain")
-            # union of the P1D, coefficient and diagnostic redshifts
+            # union of the P1D, coefficient and diagnostic redshifts (their
+            # coverage is checked at setup, must_provide)
             zs = self.redshifts
-            if min(zs) < 2. or max(zs) > self.zmax:
-                raise ModelDomainError("redshift outside MPG bundle coverage")
             native = route({k: v for k, v in params_values.items() if k not in self.cosmology_domain}, self.mapping)
             from cup1d.theory.emulator_inputs import emulator_inputs
             z_array = np.array(zs)
@@ -266,18 +318,14 @@ class P1DEmulatorTheory(Theory):
             columns = emulator_inputs(self.input_labels, z_array,
                                       [snapshot.get_linP_Mpc_params(z, self.kp_iMpc) for z in zs],
                                       M, self.igm, like_params=native)
-            inputs = []
-            for i in range(len(zs)):
-                row = {k: float(columns[k][i]) for k in self.input_labels}
-                if not all(np.isfinite(v) for v in row.values()) or not 0 < row["mF"] < 1 or any(row[k] <= 0 for k in ("Delta2_p", "gamma", "sigT_Mpc", "kF_Mpc")):
-                    raise ModelDomainError("nonphysical IGM/emulator input")
-                inputs.append(row)
+            if not admissible_inputs(columns, self.input_labels):
+                raise ModelDomainError("nonphysical IGM/emulator input")
+            inputs = [{k: float(columns[k][i]) for k in self.input_labels} for i in range(len(zs))]
             flux = columns["mF"]
             gamma = columns["gamma"]
             thermal = columns["sigT_Mpc"] * M     # km/s
             pressure = columns["kF_Mpc"] / M      # s/km
-            if self.enforce_training_hull and not self.hull.in_hulls(
-                    np.column_stack([columns[k] for k in self.hull.params])):
+            if self.training_domain is not None and not self.training_domain.admit(columns):
                 raise ModelDomainError("outside native training pairwise hull")
             arinyo = None
             if self.emulator.forestflow:
@@ -311,18 +359,19 @@ class P1DEmulatorTheory(Theory):
                 from cup1d.theory.projection import emulate_request
                 try:
                     powers = emulate_request(self.request, snapshot, self.emulator,
-                                             dict(zip(zs, inputs)), kmax_iMpc=self.kmax_iMpc,
-                                             n_k=self.n_k)
-                except ValueError as error:
+                                             dict(zip(zs, inputs)), n_k=self.n_k)
+                except InvalidPrediction as error:
                     raise ModelDomainError(str(error)) from error
             else:
+                from forestflow.model.arinyo import ArinyoModel
+                from forestflow.model.linear import LinearTheoryGrid
                 model = ArinyoModel(fiducial_cosmology=snapshot)
                 linear = LinearTheoryGrid(z=z_array, cosmology=snapshot)
                 # One pass for the Lya P1D and, with the Kaiser metal model,
                 # its metal moments; optionally on a coarse k grid.
                 projected = project_request(
                     self.request, snapshot, model, linear, arinyo, self.integrator,
-                    self.kmax_iMpc,
+                    np.inf,  # k range checked at setup, as native cup1d
                     moments=self.metal_moments, n_k=self.n_k,
                 )
                 powers, moments = projected if self.metal_moments else (projected, None)

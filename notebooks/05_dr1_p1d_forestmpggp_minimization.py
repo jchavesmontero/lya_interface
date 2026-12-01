@@ -43,7 +43,6 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 from pathlib import Path
 from time import perf_counter
-import numpy as np
 import matplotlib.pyplot as plt
 from IPython.display import display
 from lya_interface.fit import Fit

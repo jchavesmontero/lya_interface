@@ -150,7 +150,7 @@ arinyo = forestflow.get_result("forestflow_arinyo")
 group = p1d.backend.request.groups[0]
 
 
-def direct_contaminated_p1d(z, k_kms, ln_k_perp=None):
+def direct_contaminated_p1d(z, k_ikms, ln_k_perp=None):
     """k_perp integral of the full contaminated P3D, in km/s.
 
     With ``ln_k_perp=None`` the production quadrature is used.
@@ -159,11 +159,11 @@ def direct_contaminated_p1d(z, k_kms, ln_k_perp=None):
     arinyo_model = ArinyoModel(fiducial_cosmology=snapshot)
     linear = LinearTheoryGrid(z=np.array([z]), cosmology=snapshot)
     if ln_k_perp is None:
-        k3d, mu, integrate = _quadrature(forestflow.integrator, (np.asarray(k_kms) * M)[None, :])
+        k3d, mu, integrate = _quadrature(forestflow.integrator, (np.asarray(k_ikms) * M)[None, :])
         k3d, mu = k3d[0], mu[0]
         k_par = k3d * mu
     else:
-        k_par, k_perp = np.meshgrid(np.asarray(k_kms) * M, np.exp(ln_k_perp), indexing="ij")
+        k_par, k_perp = np.meshgrid(np.asarray(k_ikms) * M, np.exp(ln_k_perp), indexing="ij")
         k3d = np.hypot(k_par, k_perp)
     mu2 = (k_par / k3d) ** 2
     lin = arinyo_model.linear.get_linP_Mpc(linear, np.array([z]), k3d[None])[0]
@@ -399,7 +399,7 @@ def scan(name, kind, values):
         point = family_point(name, kind, value)
         powers = evaluate_point(model, point)[1]
         for ax, iz in zip(axes, P1D_REDSHIFT_INDICES):
-            k = np.asarray(data[key].k_kms[iz])
+            k = np.asarray(data[key].k_ikms[iz])
             ax.plot(k, np.asarray(powers[key][iz]) / np.asarray(reference_p1d[key][iz]),
                     label=f"{value:g}")
             ax.set(xscale="log", title=f"P1D, z={data[key].z[iz]:.1f}", xlabel=r"$k_\parallel$ [s/km]")

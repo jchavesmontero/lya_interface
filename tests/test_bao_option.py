@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_bao_configuration_retains_p1d_and_shared_camb():
-    baseline = load_configuration(ROOT / "examples/cup1d_evaluate.yaml")
+    baseline = load_configuration(ROOT / "examples/cup1d_forestmpggp_evaluate.yaml")
     joint = load_configuration(ROOT / "examples/cup1d_desidr2_lya_bao.yaml")
     name = "bao.desi_dr2.desi_bao_lya"
     assert set(joint["likelihood"]) == set(baseline["likelihood"]) | {name}

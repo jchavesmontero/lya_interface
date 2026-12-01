@@ -145,8 +145,8 @@ def _prior_curvature(model, names, lower, width, center, step):
     return np.diag(curvature)
 
 
-def estimate_local_errors(model, point, optimization_bounds=None, step=1.e-4, method="gauss_newton",
-                          flat_prior_curvature=True):
+def estimate_local_errors(model, point, optimization_bounds=None, step=None, method=None,
+                          flat_prior_curvature=None):
     """Estimate marginalized errors from the local posterior Hessian.
 
     This is the joint analogue of cup1d's Newton curvature estimate. It uses
@@ -163,10 +163,12 @@ def estimate_local_errors(model, point, optimization_bounds=None, step=1.e-4, me
         Physical sampled values at the minimum.
     optimization_bounds : mapping, optional
         Replacement ``(min, max)`` bounds defining the unit cube.
-    step : float, default=1e-4
-        Finite-difference displacement in unit-cube coordinates (as native
-        cup1d's ``hessian_step``).
-    method : {'gauss_newton', 'finite_difference'}, default='gauss_newton'
+    step : float, optional
+        Finite-difference displacement in unit-cube coordinates; default
+        ``errors.step`` of the native configuration (1e-4), as native cup1d.
+    method : {'gauss_newton', 'finite_difference'}, optional
+        Default ``errors.method`` of the native configuration
+        (``gauss_newton``).
         ``'gauss_newton'`` builds the curvature as ``J^T C^-1 J`` from the
         derivatives of the rebinned P1D model (about ``2 N`` evaluations for
         ``N`` parameters, as in cup1d's ``gauss_newton`` method) and adds the
@@ -174,7 +176,8 @@ def estimate_local_errors(model, point, optimization_bounds=None, step=1.e-4, me
         likelihoods are cup1d P1D and/or Vega (BAO); each Gaussian term adds its
         own ``J^T C^-1 J``. ``'finite_difference'`` differentiates the full
         posterior (order ``N**2`` evaluations) and works for any graph.
-    flat_prior_curvature : bool, default=True
+    flat_prior_curvature : bool, optional
+        Default ``errors.flat_prior_curvature`` of the native configuration (true).
         Add every parameter's flat prior as a Gaussian of the same variance
         (:data:`cup1d.inference.curvature.FLAT_PRIOR_CURVATURE` in the unit
         cube), as cup1d's ``estimate_mle_errors`` does. A Gaussian cannot
@@ -188,6 +191,15 @@ def estimate_local_errors(model, point, optimization_bounds=None, step=1.e-4, me
         positive semidefinite, or ``'gauss_newton'`` is requested for a graph
         with an unsupported data likelihood.
     """
+    from cup1d.inference.minimize import inference_setting
+    from lya_interface.fit_core import native_args
+    args = native_args(model)
+    if step is None:
+        step = float(inference_setting(args, "errors", "step"))
+    if method is None:
+        method = inference_setting(args, "errors", "method")
+    if flat_prior_curvature is None:
+        flat_prior_curvature = bool(inference_setting(args, "errors", "flat_prior_curvature"))
     if method not in ("gauss_newton", "finite_difference"):
         raise ValueError("method must be 'gauss_newton' or 'finite_difference'")
     names = tuple(model.parameterization.sampled_params())

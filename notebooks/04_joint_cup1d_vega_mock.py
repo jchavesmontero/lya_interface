@@ -77,7 +77,7 @@ print("Configuration:", CONFIG)
 # %% [markdown]
 # ## Select a compact, inspectable parameter subspace
 #
-# `cup1d_evaluate.yaml` retains the full CM2026 registry because both native
+# `cup1d_forestmpggp_evaluate.yaml` retains the full CM2026 registry because both native
 # branches require all their coefficients. This cell freezes the unrelated
 # entries at their explicit native references before creating Cobaya. The four
 # `igm_tau_eff_*` entries are the requested interpolation nodes. `drp_QSO` is

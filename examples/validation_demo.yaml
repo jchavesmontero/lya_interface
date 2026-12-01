@@ -51,9 +51,7 @@ theory:
     stop_at_error: true
     native_config: examples/native_demo.yaml
     parameter_definitions: *definitions
-    emulator_label: forest_mpg_cinn
-    realizations: 1000
-    seed: 0
+    emulator_label: forest_mpg_gp
     hull_margin: 0.0
     cosmology_domain:
       H0: [65.0, 70.0]
