@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=68", "setuptools-scm>=8"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "lya-interface"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Cobaya interface to the cup1d P1D likelihood (ForestFlow and LaCE emulators)"
 requires-python = ">=3.12"
 dependencies = [
@@ -23,6 +23,17 @@ dependencies = [
 [project.optional-dependencies]
 test = ["pytest", "jupytext>=1.19"]
 notebooks = ["jupyterlab", "ipykernel", "jupytext>=1.19", "nbformat"]
+docs = [
+    "sphinx>=7",
+    "numpydoc>=1.6",
+    "pydata-sphinx-theme>=0.15",
+]
+
+[tool.setuptools_scm]
+# version from git: on a tag vX.Y.Z exactly X.Y.Z; N commits after it
+# X.Y.(Z+1).devN+g<hash> (".dYYYYMMDD" with uncommitted changes)
+version_file = "src/lya_interface/_version.py"
+fallback_version = "0.0.0"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -57,7 +57,7 @@ from lya_interface.posterior import native_parameter_name
 ROOT = next(p for p in [Path.cwd(), *Path.cwd().parents]
             if (p / "examples/dr1_cm2026_base_evaluate.yaml").is_file())
 CONFIG = ROOT / "examples/dr1_cm2026_base_evaluate.yaml"
-CUP1D_RESULT = Path("~/Proyectos/projects/lya/data/out_DESI_DR1/DESIY1_QMLE3/global_opt/lace_mpg/chain_1/minimizer_results.npy").expanduser()
+CUP1D_RESULT = Path("~/Proyectos/projects/lya/data/out_DESI_DR1/DESIY1_QMLE3/global_opt/lace_mpg/chain_2/minimizer_results.npy").expanduser()
 UNBLIND = True
 print("Cobaya configuration:", CONFIG)
 print("cup1d minimizer result:", CUP1D_RESULT)
@@ -110,7 +110,7 @@ print(f"one evaluation: {(perf_counter() - t0) / 10:.2f} s")
 
 # %%
 RUN_MINIMIZATION = True
-USE_IC = True
+USE_IC = False
 MAX_EVALS = 50000  # over all Nelder-Mead restarts (1000 each, as native)
 initial_point = global_ic_point(fit.info, fit.reference) if USE_IC else dict(cup1d_point)
 if RUN_MINIMIZATION:
@@ -164,3 +164,5 @@ plt.show()
 
 # %%
 fit.close()
+
+# %%

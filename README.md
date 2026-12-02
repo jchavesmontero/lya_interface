@@ -6,7 +6,7 @@ native IGM histories and emulator inputs → the cup1d emulator (ForestFlow GP
 P1D directly) → uncontaminated P1D → native cup1d contaminants, resolution,
 rebinning and correlated covariance. What is called for one point, and the
 YAML key behind every choice, is described in
-[How the P1D likelihood is evaluated in Cobaya](docs/likelihood_evaluation.md).
+[How the P1D likelihood is evaluated in Cobaya](docs/likelihood_evaluation.rst).
 
 cupix remains deferred. An optional Vega adapter can consume the same
 ForestFlow coefficient bundle at Vega's effective redshift. It deliberately
@@ -18,7 +18,7 @@ With the cup1d Kaiser silicon model (`metal_model`), P1D and Vega share one set
 of silicon parameters. The correspondence between the two codes, the settings it
 requires, the remaining differences (redshift evolution through `alpha_<line>`,
 CIV, damping options, units) and the approximations of each code are listed in
-[Silicon metals in cup1d and Vega](docs/metals_cup1d_vega.md). For a joint
+[Silicon metals in cup1d and Vega](docs/metals_cup1d_vega.rst). For a joint
 P1D + ξ3D fit, fit P1D first and pass the saved fit as `metal_alpha_reference`.
 
 ## Install and run
@@ -28,9 +28,9 @@ Use Python 3.12+ and compatible sibling checkouts of LaCE, ForestFlow and cup1d
 `cup1d.emulator.factory`). From the sibling-repository parent:
 
 ```bash
-python -m pip install -e ./LaCE -e ./ForestFlow -e ./cup1d
-python -m pip install -e './lya_interface[test]'
+for repo in LaCE ForestFlow cup1d lya_interface; do make -C "$repo" install; done
 cd lya_interface
+make test   # installs the test extra and runs pytest
 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python examples/evaluate_point.py
 ```
 
@@ -217,12 +217,17 @@ OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 pytest -q -m scientific -s
 Fast checks use explicitly synthetic fixtures; scientific checks use real CAMB,
 weights, histories and observations. Missing assets are not successful validation.
 
-- [Architecture](docs/architecture.md)
-- [How the P1D likelihood is evaluated in Cobaya](docs/likelihood_evaluation.md)
-- [Parameter mapping](docs/parameter_mapping.md)
-- [Scientific conventions](docs/scientific_conventions.md)
-- [Silicon metals in cup1d and Vega](docs/metals_cup1d_vega.md)
-- [Validation and limitations](docs/validation.md)
+The documentation (Sphinx, built with `make docs` into
+`docs/_build/html/index.html`; sources in [`docs/`](docs/index.rst)) covers
+installation, the workflow, the pages below and the API reference:
+
+- [Architecture](docs/architecture.rst)
+- [How the P1D likelihood is evaluated in Cobaya](docs/likelihood_evaluation.rst)
+- [Parameter mapping](docs/parameter_mapping.rst)
+- [Scientific conventions](docs/scientific_conventions.rst)
+- [Silicon metals in cup1d and Vega](docs/metals_cup1d_vega.rst)
+- [Validation and limitations](docs/validation.rst)
+- [Workflow](docs/workflow.rst)
 
 Please cite Cobaya, CAMB, ForestFlow, cup1d/LaCE, the Arinyo flux-power model,
 and the selected dataset (DESI DR1 for CM2026, Karacayli et al. 2022 for the regression fixture), following upstream

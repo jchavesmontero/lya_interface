@@ -20,7 +20,7 @@
 #
 # These examples inherit cup1d's CM2026 baseline with the `forest_mpg_gp` alias: DESI QMLE3 data, four-node IGM histories, baseline contaminants/resolution and rebinning factor 8. Existing corrected ForestFlow weights and its calibrated covariance file are required. Nothing trains or generates covariance, and missing assets are not replaced by mocks.
 #
-# Native DESI diagnostic blinding is preserved. A one-dimensional slice is not an inference result, and the 1000-realization estimator still needs a production convergence budget. See [validation and limitations](../docs/validation.md). Start with a fresh kernel and run cells in order.
+# Native DESI diagnostic blinding is preserved. A one-dimensional slice is not an inference result, and the 1000-realization estimator still needs a production convergence budget. See [validation and limitations](../docs/validation.rst). Start with a fresh kernel and run cells in order.
 
 # %%
 # Select the kernel from the environment containing the editable sibling installs.
@@ -158,4 +158,4 @@ model.close()
 #
 # The example YAMLs are generated from cup1d configurations and have no sampler block. Chains are set up and run with `scripts/prepare_mcmc.py` and `scripts/run_mcmc.py` (see `scripts/README.md`); minimizations use `lya_interface.fit_core.minimize_point` (notebooks 05 and 06).
 #
-# This notebook does not start a sampler. See [parameter mapping](../docs/parameter_mapping.md) before changing which parameters are sampled. When editing public parameter definitions, keep component `parameter_definitions` synchronized (the YAML anchors already do this). Do not add a second likelihood for the same data.
+# This notebook does not start a sampler. See [parameter mapping](../docs/parameter_mapping.rst) before changing which parameters are sampled. When editing public parameter definitions, keep component `parameter_definitions` synchronized (the YAML anchors already do this). Do not add a second likelihood for the same data.

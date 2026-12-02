@@ -23,7 +23,7 @@ theory:
     k_star_ikms: 0.009
   lya_interface.theory.p1d_emulator.P1DEmulatorTheory:
     native_config: cup1d:configs/cm2026/cm2026_base_forestmpggp.yaml
-    native_fingerprint: e6ba2cf32b36f48096e23d9df8e425f4b31f920277600e2e03f01d9fb43af9f7
+    native_fingerprint: 17e64523247290fef5afa5a2344ce78d824c2cbf5d9fe5db7def8eaa54ba095f
     parameter_definitions: &id001
       H0: 67.66
       ombh2: 0.02242
@@ -393,7 +393,7 @@ likelihood:
   lya_interface.likelihoods.cup1d.Cup1DLikelihood:
     blinding_policy: native
     native_config: cup1d:configs/cm2026/cm2026_base_forestmpggp.yaml
-    native_fingerprint: e6ba2cf32b36f48096e23d9df8e425f4b31f920277600e2e03f01d9fb43af9f7
+    native_fingerprint: 17e64523247290fef5afa5a2344ce78d824c2cbf5d9fe5db7def8eaa54ba095f
     parameter_definitions: *id001
     covariance_asset: forestflow:data/covariance/l1O_cov_forest_mpg_gp.npy
     fiducial_M:

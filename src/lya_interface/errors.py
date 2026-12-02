@@ -1,5 +1,6 @@
 """Local errors of a Cobaya graph: Gauss-Newton curvature, linear propagation, emcee."""
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 import numpy as np
 from lya_interface.fit_core import cup1d_component, evaluate_point, vega_component, vega_inputs
@@ -47,6 +48,25 @@ def propagate_local_errors(point, local_errors, evaluate, step_fraction=.25):
         jacobian[:, index] = (np.asarray(evaluate(plus)) - np.asarray(evaluate(minus))) / (2 * displacement)
     covariance = jacobian @ local_errors.covariance @ jacobian.T
     return PropagatedErrors(values, covariance, np.sqrt(np.maximum(np.diag(covariance), 0)))
+
+
+@contextmanager
+def _hull_kept(model):
+    """Keep points outside the training hull (count only) inside the block.
+
+    As native cup1d's error estimate: the Gauss-Newton Jacobian needs only
+    the model, also at finite-difference steps just outside the hull.
+    """
+    domains = [domain for theory in model.theory.values()
+               if (domain := getattr(theory, "training_domain", None)) is not None]
+    saved = [domain.reject for domain in domains]
+    for domain in domains:
+        domain.reject = False
+    try:
+        yield
+    finally:
+        for domain, reject in zip(domains, saved):
+            domain.reject = reject
 
 
 def _gauss_newton_hessian(model, names, lower, width, center, step):
@@ -120,7 +140,10 @@ def _gauss_newton_hessian(model, names, lower, width, center, step):
                                           for n in vega.backend.corr_items]))
         return pieces
 
-    jacobians = finite_difference_jacobian(vectors, center, step)
+    # only the model derivatives are needed: a fit near the edge of the
+    # training hull has steps just outside it, where the emulator is smooth
+    with _hull_kept(model):
+        jacobians = finite_difference_jacobian(vectors, center, step)
     hessian = gauss_newton_curvature(jacobians, solvers)
     return hessian + _prior_curvature(model, names, lower, width, center, step)
 

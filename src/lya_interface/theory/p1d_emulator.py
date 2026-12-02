@@ -250,8 +250,12 @@ class P1DEmulatorTheory(Theory):
             return
         from lace.cosmo.cosmology import Cosmology
         cosmo = Cosmology(cosmo_label=args.fid_cosmo_label)
-        rows = [(group.identifier, float(z), np.asarray(k))
-                for group in self.request.groups for z, k in zip(group.redshifts, group.k_ikms)]
+        # the evaluated grids and the largest data bin of each redshift
+        rows = []
+        for group in self.request.groups:
+            coverage = group.k_coverage_ikms or [np.max(k) for k in group.k_ikms]
+            rows.extend((group.identifier, float(z), np.asarray(k), np.atleast_1d(c))
+                        for z, k, c in zip(group.redshifts, group.k_ikms, coverage))
         check_emulator_k_range(self.emulator, rows, cosmo.get_dkms_dMpc)
 
     @property

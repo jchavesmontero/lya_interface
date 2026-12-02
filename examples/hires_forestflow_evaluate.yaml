@@ -4,7 +4,7 @@
 #   python scripts/config_from_cup1d.py <cup1d_yaml> <this_file>
 # Parameters, bounds and references come from cup1d's Likelihood.free_params;
 # the fixed cosmology and fiducial_M from its fid_cosmo_label; the other component
-# settings from lya_interface.from_cup1d.component_defaults. No sampler block:
+# settings from its cobaya_* keys (component_defaults). No sampler block:
 # samplers are added by the notebooks/scripts that run them.
 theory:
   camb:
@@ -17,15 +17,13 @@ theory:
       pivot_scalar: 0.05
       pivot_tensor: 0.05
   lya_interface.theory.lya_cosmology.LyaCosmology:
-    stop_at_error: true
-    kmax_iMpc: 200.0
     snapshot_nodes: 4096
+    kmax_iMpc: 200.0
     z_star: 3.0
     k_star_ikms: 0.009
   lya_interface.theory.p1d_emulator.P1DEmulatorTheory:
-    stop_at_error: true
     native_config: cup1d:configs/hires/hires_forestflow.yaml
-    native_fingerprint: 29e5a9a11a26a0758a29c39e3ccb56022d304dccb24839bb781d882cd3a5fd63
+    native_fingerprint: c135aefe6ac25d74ca01fc3a833800b89cc4cbab745e390a2a9f1e2219d53196
     parameter_definitions: &id001
       H0: 67.66
       ombh2: 0.02242
@@ -369,9 +367,10 @@ theory:
       n_high: 32
       n_k_perp: 99
       method: simpson
-    enforce_training_hull: true
-    hull_margin: 0.05
     cosmology_domain:
+      H0:
+      - 65.0
+      - 70.0
       ombh2:
       - 0.02242
       - 0.02242
@@ -390,16 +389,11 @@ theory:
       nrun:
       - 0.0
       - 0.0
-      H0:
-      - 65.0
-      - 70.0
 likelihood:
   lya_interface.likelihoods.cup1d.Cup1DLikelihood:
-    stop_at_error: true
     blinding_policy: native
-    include_logdet: false
     native_config: cup1d:configs/hires/hires_forestflow.yaml
-    native_fingerprint: 29e5a9a11a26a0758a29c39e3ccb56022d304dccb24839bb781d882cd3a5fd63
+    native_fingerprint: c135aefe6ac25d74ca01fc3a833800b89cc4cbab745e390a2a9f1e2219d53196
     parameter_definitions: *id001
     covariance_asset: forestflow:data/covariance/l1O_cov_forest_mpg_gp.npy
     fiducial_M:

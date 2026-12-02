@@ -20,6 +20,6 @@ graph. cupix, Vega, and the compressed likelihood are out of scope.
 - User-facing examples are generated from cup1d CM2026 YAMLs (`scripts/config_from_cup1d.py`;
   forest_mpg_gp or lace_mpg) and preserve native blinding. Regenerate them after a
   native configuration change (the `native_fingerprint` check enforces it).
-- How one evaluation is assembled: `docs/likelihood_evaluation.md`.
+- How one evaluation is assembled: `docs/likelihood_evaluation.rst`.
   Keep the small unblinded validation_demo separate; never substitute it for a
   baseline analysis or silently disable missing calibrated covariance.

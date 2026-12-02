@@ -23,7 +23,7 @@ theory:
     k_star_ikms: 0.009
   lya_interface.theory.p1d_emulator.P1DEmulatorTheory:
     native_config: cup1d:configs/cm2026/cm2026_base.yaml
-    native_fingerprint: 0ef8a36897abaf75cda41754e735c5e8f4d93e0c18d056a4b87f04fa34e1fd68
+    native_fingerprint: a9083f95b48f496843e666378e1f091eac1ad7e30bbe9140f04bf9983d8adebc
     parameter_definitions: &id001
       H0: 67.66
       ombh2: 0.02242
@@ -393,7 +393,7 @@ likelihood:
   lya_interface.likelihoods.cup1d.Cup1DLikelihood:
     blinding_policy: native
     native_config: cup1d:configs/cm2026/cm2026_base.yaml
-    native_fingerprint: 0ef8a36897abaf75cda41754e735c5e8f4d93e0c18d056a4b87f04fa34e1fd68
+    native_fingerprint: a9083f95b48f496843e666378e1f091eac1ad7e30bbe9140f04bf9983d8adebc
     parameter_definitions: *id001
     covariance_asset: lace:data/covariance/l1O_cov_CH24_mpgcen_gpr.npy
     fiducial_M:

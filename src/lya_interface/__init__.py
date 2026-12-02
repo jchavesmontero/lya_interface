@@ -1,1 +1,5 @@
-"""Shared ForestFlow P1D and Vega likelihood integration; cupix is deferred."""
+"""Cobaya interface to the cup1d P1D likelihood (LaCE and ForestFlow emulators)."""
+
+from ._version import __version__
+
+__all__ = ["__version__"]
