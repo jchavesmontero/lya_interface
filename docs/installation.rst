@@ -42,16 +42,11 @@ Run the regression suite with:
 
    pytest -q
 
-Fast checks use explicitly synthetic fixtures; the checks marked
-``scientific`` use real CAMB, emulator weights, IGM histories and
-observations, and skip when an asset is missing (missing assets are not a
-successful validation; ``LYA_REQUIRE_SCIENTIFIC_ASSETS=1`` makes them fail
-instead):
-
-.. code-block:: console
-
-   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 pytest -q -m 'not scientific'
-   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 pytest -q -m scientific -s
+The suite is one regression marked ``scientific``: the DR1 baseline chi2
+through the Cobaya route against its stored reference. It uses real CAMB,
+emulator weights, IGM histories and observations, and skips when an asset is
+missing (missing assets are not a successful validation;
+``LYA_REQUIRE_SCIENTIFIC_ASSETS=1`` makes it fail instead).
 
 Build the documentation locally with:
 

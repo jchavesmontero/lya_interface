@@ -23,7 +23,7 @@ theory:
     k_star_ikms: 0.009
   lya_interface.theory.p1d_emulator.P1DEmulatorTheory:
     native_config: cup1d:configs/cm2026/cm2026_base.yaml
-    native_fingerprint: a9083f95b48f496843e666378e1f091eac1ad7e30bbe9140f04bf9983d8adebc
+    native_fingerprint: 60e37fee2ca93e4df16f58ec1134b2d39634c0f9b5a128a50a21f95648b00ffc
     parameter_definitions: &id001
       H0: 67.66
       ombh2: 0.02242
@@ -37,319 +37,319 @@ theory:
         prior:
           min: 1.2794609006780829e-09
           max: 2.8066912744485306e-09
-        ref: 2.105209331337507e-09
+        ref: 2.419656104218172e-09
         proposal: 1.5272303737704477e-11
       ns:
         prior:
           min: 0.9121555552473973
           max: 1.0275614925798033
-        ref: 0.9665
+        ref: 0.9589316902827059
         proposal: 0.00115405937332406
       igm_tau_eff_0:
         prior:
           min: -0.22092695416564634
           max: 0.2240260715592276
-        ref: 0.06061514251980532
+        ref: 0.046519351646646445
         proposal: 0.00444953025724874
       igm_tau_eff_1:
         prior:
           min: -0.22092695416564634
           max: 0.2240260715592276
-        ref: -0.09411032423580803
+        ref: -0.08384988128796161
         proposal: 0.00444953025724874
       igm_tau_eff_2:
         prior:
           min: -0.22092695416564634
           max: 0.2240260715592276
-        ref: -0.08217388183190869
+        ref: -0.09675732502132595
         proposal: 0.00444953025724874
       igm_tau_eff_3:
         prior:
           min: -0.22092695416564634
           max: 0.2240260715592276
-        ref: -0.21840285068991022
+        ref: -0.20127042150980357
         proposal: 0.00444953025724874
       igm_sigT_kms_0:
         prior:
           min: 0.7943149440867925
           max: 1.2731213973588384
-        ref: 1.2589299181669333
+        ref: 1.1718340151376334
         proposal: 0.00478806453272046
       igm_sigT_kms_1:
         prior:
           min: 0.7943149440867925
           max: 1.2731213973588384
-        ref: 0.9250690098731162
+        ref: 0.9572512554783724
         proposal: 0.00478806453272046
       igm_sigT_kms_2:
         prior:
           min: 0.7943149440867925
           max: 1.2731213973588384
-        ref: 0.9151934244185241
+        ref: 0.9929238854119589
         proposal: 0.00478806453272046
       igm_sigT_kms_3:
         prior:
           min: 0.7943149440867925
           max: 1.2731213973588384
-        ref: 0.9926240734871878
+        ref: 1.0361768991161333
         proposal: 0.00478806453272046
       igm_gamma_0:
         prior:
           min: 0.7636549003501613
           max: 1.2648635404244262
-        ref: 1.2628492426814477
+        ref: 1.1507679939354833
         proposal: 0.005012086400742649
       igm_gamma_1:
         prior:
           min: 0.7636549003501613
           max: 1.2648635404244262
-        ref: 0.8782826945062463
+        ref: 0.9993327184457967
         proposal: 0.005012086400742649
       igm_gamma_2:
         prior:
           min: 0.7636549003501613
           max: 1.2648635404244262
-        ref: 1.2583418543968894
+        ref: 1.2080670614820948
         proposal: 0.005012086400742649
       igm_gamma_3:
         prior:
           min: 0.7636549003501613
           max: 1.2648635404244262
-        ref: 0.8092574316844561
+        ref: 0.8430899321949186
         proposal: 0.005012086400742649
       igm_kF_kms_0:
         prior:
           min: 0.8131443815883004
           max: 1.2962930152539578
-        ref: 0.8456008637619917
+        ref: 0.9199306699728336
         proposal: 0.004831486336656574
       igm_kF_kms_1:
         prior:
           min: 0.8131443815883004
           max: 1.2962930152539578
-        ref: 0.864398885063711
+        ref: 0.9459787074763362
         proposal: 0.004831486336656574
       igm_kF_kms_2:
         prior:
           min: 0.8131443815883004
           max: 1.2962930152539578
-        ref: 0.9175962402446913
+        ref: 0.9883447096570848
         proposal: 0.004831486336656574
       igm_kF_kms_3:
         prior:
           min: 0.8131443815883004
           max: 1.2962930152539578
-        ref: 1.2925720859090095
+        ref: 1.2722388457876925
         proposal: 0.004831486336656574
       p1d_f_Lya_SiIII_0:
         prior:
           min: -6.0
           max: -2.0
-        ref: -4.171616375730998
+        ref: -4.1804958096092015
         proposal: 0.04
       p1d_f_Lya_SiIII_1:
         prior:
           min: -6.0
           max: -2.0
-        ref: -3.9961560605151085
+        ref: -3.965431202880014
         proposal: 0.04
       p1d_s_Lya_SiIII_0:
         prior:
           min: 2.0
           max: 7.0
-        ref: 4.902355163107267
+        ref: 4.901063696199078
         proposal: 0.05
       p1d_s_Lya_SiIII_1:
         prior:
           min: 2.0
           max: 7.0
-        ref: 4.897446097305223
+        ref: 4.907073972298245
         proposal: 0.05
       p1d_f_Lya_SiII_0:
         prior:
           min: -6.0
           max: -2.0
-        ref: -3.6521258501351657
+        ref: -3.6678816243133134
         proposal: 0.04
       p1d_f_Lya_SiII_1:
         prior:
           min: -6.0
           max: -2.0
-        ref: -4.861901486259131
+        ref: -4.697057461138606
         proposal: 0.04
       p1d_s_Lya_SiII_0:
         prior:
           min: 2.0
           max: 7.0
-        ref: 5.662150877443708
+        ref: 5.648935600165584
         proposal: 0.05
       p1d_s_Lya_SiII_1:
         prior:
           min: 2.0
           max: 7.0
-        ref: 4.148730781783317
+        ref: 4.339750609940991
         proposal: 0.05
       p1d_f_SiIIa_SiIIb_0:
         prior:
           min: -3.0
           max: 3.0
-        ref: 0.4011242083003208
+        ref: 0.387875924303295
         proposal: 0.06
       p1d_f_SiIIa_SiIIb_1:
         prior:
           min: -3.0
           max: 3.0
-        ref: 0.9935096307232634
+        ref: 0.9549915431387808
         proposal: 0.06
       p1d_s_SiIIa_SiIIb_0:
         prior:
           min: 0.0
           max: 7.5
-        ref: 4.428088575297688
+        ref: 4.402175201545927
         proposal: 0.075
       p1d_s_SiIIa_SiIIb_1:
         prior:
           min: 0.0
           max: 7.5
-        ref: 5.294547715138533
+        ref: 5.326309364677593
         proposal: 0.075
       p1d_f_SiIIa_SiIII_0:
         prior:
           min: -1.0
           max: 3.0
-        ref: 0.8324433889463148
+        ref: 0.8373661430183761
         proposal: 0.04
       p1d_f_SiIIa_SiIII_1:
         prior:
           min: -1.0
           max: 3.0
-        ref: 0.5985929443375606
+        ref: 0.6083316126582936
         proposal: 0.04
       p1d_f_SiIIb_SiIII_0:
         prior:
           min: -1.0
           max: 5.0
-        ref: 0.5914679695396825
+        ref: 0.5897987537591569
         proposal: 0.06
       p1d_f_SiIIb_SiIII_1:
         prior:
           min: -1.0
           max: 5.0
-        ref: 3.36698046908018
+        ref: 3.2522337098437877
         proposal: 0.06
       p1d_HCD_damp1_0:
         prior:
           min: -10.0
           max: -0.03
-        ref: -1.270770763468196
+        ref: -1.580000921892374
         proposal: 0.09970000000000001
       p1d_HCD_damp1_1:
         prior:
           min: -10.0
           max: -0.03
-        ref: -1.2210302611914923
+        ref: -1.7578933737464322
         proposal: 0.09970000000000001
       p1d_HCD_damp2_0:
         prior:
           min: -10.0
           max: -1.0
-        ref: -9.179032273494276
+        ref: -9.065268206652568
         proposal: 0.09
       p1d_HCD_damp2_1:
         prior:
           min: -10.0
           max: -1.0
-        ref: -3.16528942573186
+        ref: -2.9142292895231092
         proposal: 0.09
       p1d_HCD_damp3_0:
         prior:
           min: -10.0
           max: -1.0
-        ref: -5.104819884736047
+        ref: -4.988051622182951
         proposal: 0.09
       p1d_HCD_damp3_1:
         prior:
           min: -10.0
           max: -1.0
-        ref: -5.503354838200286
+        ref: -5.234025201932601
         proposal: 0.09
       p1d_HCD_damp4_0:
         prior:
           min: -10.0
           max: -1.0
-        ref: -4.701904087483387
+        ref: -4.518785646636287
         proposal: 0.09
       p1d_HCD_damp4_1:
         prior:
           min: -10.0
           max: -1.0
-        ref: -4.536440288117802
+        ref: -4.336175077252152
         proposal: 0.09
       p1d_R_coeff_0:
         prior:
           min: -0.1
           max: 0.1
-        ref: 0.009454494990929568
+        ref: 0.006689427449023594
         proposal: 0.002
       p1d_R_coeff_1:
         prior:
           min: -0.1
           max: 0.1
-        ref: 0.015170008642674745
+        ref: 0.010522029777941228
         proposal: 0.002
       p1d_R_coeff_2:
         prior:
           min: -0.1
           max: 0.1
-        ref: 0.0016539938079742928
+        ref: 0.009760187284530236
         proposal: 0.002
       p1d_R_coeff_3:
         prior:
           min: -0.1
           max: 0.1
-        ref: -0.008628566387402453
+        ref: 0.003696664416667342
         proposal: 0.002
       p1d_R_coeff_4:
         prior:
           min: -0.1
           max: 0.1
-        ref: 0.0018990819810936008
+        ref: 0.01275826999934404
         proposal: 0.002
       p1d_R_coeff_5:
         prior:
           min: -0.1
           max: 0.1
-        ref: 0.0031325611780701843
+        ref: 0.011352215692123926
         proposal: 0.002
       p1d_R_coeff_6:
         prior:
           min: -0.1
           max: 0.1
-        ref: 0.01643208226587983
+        ref: 0.023284533494156448
         proposal: 0.002
       p1d_R_coeff_7:
         prior:
           min: -0.1
           max: 0.1
-        ref: 0.01979715590065924
+        ref: 0.026662393849363752
         proposal: 0.002
       p1d_R_coeff_8:
         prior:
           min: -0.1
           max: 0.1
-        ref: -0.00916871477137578
+        ref: 0.0015082301769722556
         proposal: 0.002
       p1d_R_coeff_9:
         prior:
           min: -0.1
           max: 0.1
-        ref: -0.015609432832717996
+        ref: -0.005537963203210178
         proposal: 0.002
       p1d_R_coeff_10:
         prior:
           min: -0.1
           max: 0.1
-        ref: 0.0028241489742693617
+        ref: 0.011258904934546982
         proposal: 0.002
       Delta2star:
         derived: true
@@ -393,7 +393,7 @@ likelihood:
   lya_interface.likelihoods.cup1d.Cup1DLikelihood:
     blinding_policy: native
     native_config: cup1d:configs/cm2026/cm2026_base.yaml
-    native_fingerprint: a9083f95b48f496843e666378e1f091eac1ad7e30bbe9140f04bf9983d8adebc
+    native_fingerprint: 60e37fee2ca93e4df16f58ec1134b2d39634c0f9b5a128a50a21f95648b00ffc
     parameter_definitions: *id001
     covariance_asset: lace:data/covariance/l1O_cov_CH24_mpgcen_gpr.npy
     fiducial_M:

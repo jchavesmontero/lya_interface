@@ -40,10 +40,10 @@
 - Joint YAMLs overlay a base via `interface_base:` and add `VegaLikelihood` under `likelihood`.
 
 ## Tests
-- Fast: `pytest -q -m 'not scientific'` (~10 s, 46 tests; Python env with cup1d/LaCE/ForestFlow/cobaya
-  installed editable, e.g. the `lace` conda env). Scientific (`-m scientific`) need assets; slow.
-- `tests/test_baseline_configuration.py::test_generated_examples_match_their_native_configuration`
-  fails whenever cup1d configs/defaults moved since the examples were generated (regenerate examples).
+- One `scientific` test: `pytest -q` (~20 s; env with cup1d/LaCE/ForestFlow/cobaya installed editable, e.g.
+  the `lace` conda env). `tests/test_dr1_baseline.py` generates the Cobaya YAML of cup1d's
+  `configs/cm2026/cm2026_base.yaml` in a tmp dir and checks the chi2 at its reference point against the stored
+  value (676.97707; cup1d's own reference agrees to 5e-8). Skips without the LaCE model bundle.
 - Package must be installed (`pip install -e .`): `__init__` imports the setuptools-scm `_version.py`.
 
 ## Nested CLAUDE.md files

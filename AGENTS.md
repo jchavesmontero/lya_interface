@@ -15,8 +15,8 @@ graph. cupix, Vega, and the compressed likelihood are out of scope.
 - Do not retrain or regenerate archives, covariance, or bundled weights.
 - Native scientific assets are external and trusted; report missing validation.
 - Use apply_patch for edits. Preserve native scalar and batch return contracts.
-- Run `pytest -q -m 'not scientific'` for fast checks, then configured scientific
-  tests, including actual Cobaya routing/restoration. Record exact revisions.
+- Run `pytest -q`: one scientific test, the DR1 baseline chi2 through the Cobaya
+  route against its stored reference. Record exact revisions.
 - User-facing examples are generated from cup1d CM2026 YAMLs (`scripts/config_from_cup1d.py`;
   forest_mpg_gp or lace_mpg) and preserve native blinding. Regenerate them after a
   native configuration change (the `native_fingerprint` check enforces it).

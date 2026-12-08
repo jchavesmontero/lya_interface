@@ -210,12 +210,13 @@ ordinary notebook saves synchronize automatically. See the
 ## Tests and documentation
 
 ```bash
-OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 pytest -q -m 'not scientific'
-OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 pytest -q -m scientific -s
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 pytest -q -s
 ```
 
-Fast checks use explicitly synthetic fixtures; scientific checks use real CAMB,
-weights, histories and observations. Missing assets are not successful validation.
+The suite is one `scientific` regression (`tests/test_dr1_baseline.py`): the DR1
+baseline chi2 through the Cobaya route, compared with its stored reference. It uses
+real CAMB, weights, histories and observations; missing assets are not successful
+validation.
 
 The documentation (Sphinx, built with `make docs` into
 `docs/_build/html/index.html`; sources in [`docs/`](docs/index.rst)) covers
